@@ -48,6 +48,7 @@ from core import (
     write_strm,
 )
 from stream_proxy import (
+    get_episode_proxy_entry_by_ids,
     get_movie_proxy_entry,
     is_stream_proxy_url,
     movie_proxy_key,
@@ -783,14 +784,17 @@ def _resolve_series_naming(
     series_name: str,
     tmdb_client: TmdbClient | None,
     config: dict,
+    year: int | None = None,
 ) -> tuple[dict | None, str]:
     """Returns (tmdb_match_or_none, hint). hint in '', 'unmatched', 'adult'."""
     if tmdb_client is None:
         return None, ""
-    match = tmdb_client.search_series(series_name)
+    match = tmdb_client.search_series(series_name, year=year)
     if match:
         if config.get("exclude_adult") and match.get("adult"):
             return None, "adult"
+        if year and match.get("year") and int(match["year"]) != int(year):
+            return None, "unmatched"
         return match, ""
     return None, "unmatched"
 
@@ -802,6 +806,8 @@ def _series_episode_path(
     season: int,
     episode: int,
     series_output: str,
+    *,
+    strict_year: bool = False,
 ) -> str:
     if use_tmdb and match:
         _folder, strm_path = build_episode_strm_path_tmdb(
@@ -814,10 +820,129 @@ def _series_episode_path(
         )
         return strm_path
     name = series_name
-    if use_tmdb:
+    if use_tmdb and not strict_year:
         name = clean_title(series_name) or series_name
-    _folder, strm_path = build_episode_strm_path(name, season, episode, series_output)
+    _folder, strm_path = build_episode_strm_path(
+        name, season, episode, series_output, strict_year=strict_year
+    )
     return strm_path
+
+
+def _same_title_edition_ids(series_list: list[dict]) -> dict[str, set[str]]:
+    """Normalized title -> series ids, only when more than one Xtream series shares it."""
+    grouped: dict[str, set[str]] = {}
+    for series in series_list:
+        name = str(series.get("name") or "").strip()
+        series_id = str(series.get("series_id") or "").strip()
+        if not name or not series_id:
+            continue
+        grouped.setdefault(_series_key(name), set()).add(series_id)
+    return {key: ids for key, ids in grouped.items() if len(ids) > 1}
+
+
+def _release_year_from_series_info(info: dict | None) -> int | None:
+    if not isinstance(info, dict):
+        return None
+    details = info.get("info") if isinstance(info.get("info"), dict) else {}
+    raw = str(details.get("releaseDate") or details.get("release_date") or "")
+    match = re.match(r"(\d{4})", raw)
+    if not match:
+        return None
+    year = int(match.group(1))
+    if 1900 <= year <= 2100:
+        return year
+    return None
+
+
+def disambiguated_series_title(
+    series_name: str,
+    series_id: str | int,
+    year: int | None,
+    peers: list[tuple[str, int | None]],
+) -> str:
+    """Folder title for one Xtream series when several share a name.
+
+    The oldest known release keeps the plain title so an existing library
+    folder stays where it is. Every other edition gets 'Name (year)'.
+    """
+    name = series_name.strip()
+    editions: dict[str, int | None] = {}
+    for peer_id, peer_year in list(peers) + [(str(series_id), year)]:
+        editions[str(peer_id)] = peer_year
+    if len(editions) <= 1:
+        return name
+
+    def sort_key(item: tuple[str, int | None]) -> tuple[int, int]:
+        peer_id, peer_year = item
+        year_key = peer_year if isinstance(peer_year, int) else 9999
+        try:
+            id_key = int(peer_id)
+        except (TypeError, ValueError):
+            id_key = 0
+        return (year_key, id_key)
+
+    primary_id = sorted(editions.items(), key=sort_key)[0][0]
+    if str(series_id) == primary_id:
+        return name
+    if isinstance(year, int):
+        return f"{name} ({year})"
+    return f"{name} [{series_id}]"
+
+
+def _episode_stream_ids(episodes_map: dict) -> set[str]:
+    ids: set[str] = set()
+    for season_eps in episodes_map.values():
+        if not isinstance(season_eps, list):
+            continue
+        for episode in season_eps:
+            if isinstance(episode, dict) and episode.get("id") is not None:
+                ids.add(str(episode.get("id")))
+    return ids
+
+
+def _first_episode_numbers(episodes_map: dict) -> tuple[int, int] | None:
+    for season_key, season_eps in episodes_map.items():
+        try:
+            season = int(season_key)
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(season_eps, list):
+            continue
+        for episode in season_eps:
+            if not isinstance(episode, dict):
+                continue
+            try:
+                episode_num = int(episode.get("episode_num", -1))
+            except (TypeError, ValueError):
+                continue
+            if episode_num >= 0 and episode.get("id") is not None:
+                return season, episode_num
+    return None
+
+
+def _existing_episode_stream_id(
+    strm_path: str, series_folder: str, season: int, episode: int
+) -> str:
+    """Stream id already stored for this season/episode, including proxy registry."""
+    url = read_strm_url(strm_path) or ""
+    stream_id = stream_id_from_media_url(url)
+    if stream_id:
+        return stream_id
+    if not is_stream_proxy_url(url):
+        return ""
+    entry = get_episode_proxy_entry_by_ids(series_folder, season, episode) or {}
+    return stream_id_from_media_url(str(entry.get("remote_url") or ""))
+
+
+def _strm_points_at_other_episode(
+    strm_path: str,
+    series_folder: str,
+    season: int,
+    episode: int,
+    our_ids: set[str],
+) -> bool:
+    existing = _existing_episode_stream_id(strm_path, series_folder, season, episode)
+    return bool(existing) and existing not in our_ids
 
 
 def _remove_strm_and_sidecars(strm_path: str) -> bool:
@@ -879,7 +1004,11 @@ def _sync_series_item(
     tmdb_client: TmdbClient | None,
     config: dict,
     expected_paths: set[str] | None = None,
-) -> dict[str, int]:
+    library_name: str | None = None,
+    tmdb_year: int | None = None,
+    preloaded_info: dict | None = None,
+    keep_shared_folder: bool = False,
+) -> dict:
     counts = {
         "created": 0,
         "updated": 0,
@@ -890,33 +1019,97 @@ def _sync_series_item(
         "errors": 0,
         "tmdb_filtered": 0,
         "created_paths": [],
+        "split_folder": "",
     }
     series_id = series.get("series_id")
     series_name = str(series.get("name") or "").strip()
     if not series_id or not series_name:
         return counts
 
-    match, hint = _resolve_series_naming(series_name, tmdb_client, config)
-    if hint == "adult":
-        counts["excluded"] = 1
-        return counts
-    if hint == "unmatched":
-        counts["unmatched"] = 1
-        return counts
-    use_tmdb = tmdb_client is not None and bool(match)
-    filter_tmdb = _tmdb_episode_filter_enabled(config, match, tmdb_client)
-
-    try:
-        info = get_series_info(host, user, password, series_id)
-    except RuntimeError:
-        # Provider error on this series (e.g. 404 for a removed series_id).
-        # Skip it without aborting the whole scan.
-        counts["errors"] = 1
-        return counts
+    if preloaded_info is not None:
+        info = preloaded_info
+    else:
+        try:
+            info = get_series_info(host, user, password, series_id)
+        except RuntimeError:
+            # Provider error on this series (e.g. 404 for a removed series_id).
+            # Skip it without aborting the whole scan.
+            counts["errors"] = 1
+            return counts
     if not info or "episodes" not in info:
         return counts
 
+    release_year = _release_year_from_series_info(info)
+    folder_title = (library_name or series_name).strip() or series_name
+    strict_year = folder_title != series_name
+    search_year = tmdb_year if strict_year else None
+    match, hint = _resolve_series_naming(
+        series_name, tmdb_client, config, year=search_year
+    )
+    if hint == "adult":
+        counts["excluded"] = 1
+        return counts
+    use_tmdb = tmdb_client is not None and bool(match)
+
     episodes_map = normalize_episodes_map(info.get("episodes"))
+    our_ids = _episode_stream_ids(episodes_map)
+    probe = _first_episode_numbers(episodes_map)
+    # The oldest edition keeps the shared folder and may rewrite it.
+    # Any other series, including one discovered only from the files already
+    # there, gets its own year folder instead of replacing that edition.
+    if probe and not strict_year and not keep_shared_folder:
+        probe_season, probe_episode = probe
+        probe_path = _series_episode_path(
+            series_name,
+            match,
+            use_tmdb,
+            probe_season,
+            probe_episode,
+            series_output,
+        )
+        probe_folder = (
+            series_folder_from_strm_path(probe_path)
+            or os.path.basename(os.path.dirname(os.path.dirname(probe_path)))
+            or series_name
+        )
+        if _strm_points_at_other_episode(
+            probe_path, probe_folder, probe_season, probe_episode, our_ids
+        ):
+            # This slot already belongs to another Xtream series with the same name.
+            strict_year = True
+            folder_title = (
+                f"{series_name} ({release_year})"
+                if release_year
+                else f"{series_name} [{series_id}]"
+            )
+            match, hint = _resolve_series_naming(
+                series_name, tmdb_client, config, year=release_year
+            )
+            if hint == "adult":
+                counts["excluded"] = 1
+                return counts
+            if hint != "":
+                match = None
+            use_tmdb = tmdb_client is not None and bool(match)
+
+    if hint == "unmatched" and not strict_year:
+        counts["unmatched"] = 1
+        return counts
+    if strict_year:
+        if use_tmdb and match:
+            year_label = match.get("year") or release_year
+            title = match.get("title") or series_name
+            tmdb_id = match.get("tmdb_id")
+            counts["split_folder"] = (
+                f"{title} ({year_label}) [tmdbid-{tmdb_id}]"
+                if year_label and tmdb_id
+                else folder_title
+            )
+        else:
+            counts["split_folder"] = folder_title
+
+    filter_tmdb = _tmdb_episode_filter_enabled(config, match, tmdb_client)
+
     for season_key, season_eps in episodes_map.items():
         try:
             season = int(season_key)
@@ -932,7 +1125,13 @@ def _sync_series_item(
             ext = str(ep.get("container_extension") or "mp4")
             remote_url = build_episode_stream_url(host, user, password, ep_id, ext)
             strm_path = _series_episode_path(
-                series_name, match, use_tmdb, season, episode_num, series_output
+                folder_title,
+                match,
+                use_tmdb,
+                season,
+                episode_num,
+                series_output,
+                strict_year=strict_year,
             )
             if filter_tmdb and _apply_tmdb_episode_filter(
                 tmdb_client=tmdb_client,
@@ -1596,6 +1795,27 @@ def run_strm_sync(host: str, user: str, password: str, config: dict | None = Non
                 f"Series: {len(filtered_series)} to sync, {status['series_excluded']} excluded",
             )
 
+            editions = _same_title_edition_ids(filtered_series)
+            edition_info: dict[str, dict | None] = {}
+            edition_year: dict[str, int | None] = {}
+            if editions:
+                needed = sorted({sid for ids in editions.values() for sid in ids})
+                _append_log(
+                    status,
+                    (
+                        f"Same-title series: {len(needed)} editions "
+                        f"across {len(editions)} titles"
+                    ),
+                )
+                for sid in needed:
+                    try:
+                        info = get_series_info(host, user, password, sid)
+                    except RuntimeError:
+                        info = None
+                    edition_info[sid] = info if isinstance(info, dict) else None
+                    edition_year[sid] = _release_year_from_series_info(edition_info[sid])
+            logged_splits: set[str] = set()
+
             m3u_index: dict[str, list[dict]] | None = None
             if series_source in {"m3u", "m3u_api_fallback"}:
                 status["progress_text"] = "Downloading M3U playlist..."
@@ -1623,6 +1843,19 @@ def run_strm_sync(host: str, user: str, password: str, config: dict | None = Non
             for idx, series in enumerate(filtered_series):
                 status["progress"] = (idx + 1) / max(len(filtered_series), 1)
                 series_name = str(series.get("name") or "")
+                series_id = str(series.get("series_id") or "")
+                title_key = _series_key(series_name)
+                peers = [
+                    (peer_id, edition_year.get(peer_id))
+                    for peer_id in sorted(editions.get(title_key, ()))
+                ]
+                library_name = disambiguated_series_title(
+                    series_name,
+                    series_id,
+                    edition_year.get(series_id),
+                    peers,
+                )
+                split_by_catalog = library_name != series_name
                 status["progress_text"] = (
                     f"Series — {idx + 1}/{len(filtered_series)}: {series_name[:60]}"
                 )
@@ -1636,7 +1869,7 @@ def run_strm_sync(host: str, user: str, password: str, config: dict | None = Non
                     counts: dict[str, int]
                     episodes = (
                         _m3u_episodes_for_series(m3u_index, series_name)
-                        if m3u_index is not None
+                        if m3u_index is not None and not split_by_catalog
                         else []
                     )
                     if episodes:
@@ -1650,7 +1883,7 @@ def run_strm_sync(host: str, user: str, password: str, config: dict | None = Non
                             expected_paths=expected_episode_paths if remove_missing else None,
                         )
                         status["series_from_m3u"] += 1
-                    elif series_source == "m3u":
+                    elif series_source == "m3u" and not split_by_catalog:
                         counts = {
                             "created": 0,
                             "updated": 0,
@@ -1664,6 +1897,14 @@ def run_strm_sync(host: str, user: str, password: str, config: dict | None = Non
                         if m3u_index is not None:
                             status["series_m3u_missing"] += 1
                     else:
+                        item_kwargs: dict = {}
+                        if isinstance(edition_info.get(series_id), dict):
+                            item_kwargs["preloaded_info"] = edition_info[series_id]
+                        if split_by_catalog:
+                            item_kwargs["library_name"] = library_name
+                            item_kwargs["tmdb_year"] = edition_year.get(series_id)
+                        elif peers:
+                            item_kwargs["keep_shared_folder"] = True
                         counts = _sync_series_item(
                             series,
                             host,
@@ -1674,6 +1915,7 @@ def run_strm_sync(host: str, user: str, password: str, config: dict | None = Non
                             tmdb_client=tmdb_client,
                             config=config,
                             expected_paths=expected_episode_paths if remove_missing else None,
+                            **item_kwargs,
                         )
                         status["series_from_api"] += 1
                         if m3u_index is not None:
@@ -1691,6 +1933,13 @@ def run_strm_sync(host: str, user: str, password: str, config: dict | None = Non
                 status["series_excluded"] += counts["excluded"]
                 status["series_unmatched"] += counts["unmatched"]
                 status["series_errors"] += counts.get("errors", 0)
+                split_folder = str(counts.get("split_folder") or "")
+                if split_folder and series_id not in logged_splits:
+                    logged_splits.add(series_id)
+                    _append_log(
+                        status,
+                        f'Same title kept apart: "{series_name}" id {series_id} → {split_folder}',
+                    )
                 # Series-level: brand-new folder vs existing series with writes.
                 if (
                     counts["created"] > 0

@@ -79,6 +79,41 @@ class TmdbNegativeCacheTest(unittest.TestCase):
             self.assertEqual(client.cache_hits, 1)
 
 
+class TmdbSeriesYearTest(unittest.TestCase):
+    def test_search_series_keeps_editions_apart(self):
+        client = TmdbClient("test-key", negative_ttl_seconds=3600)
+        payload = {
+            "results": [
+                {
+                    "id": 11,
+                    "name": "Orgoglio e pregiudizio",
+                    "first_air_date": "1995-09-24",
+                    "adult": False,
+                },
+                {
+                    "id": 99,
+                    "name": "Orgoglio e pregiudizio",
+                    "first_air_date": "2026-12-03",
+                    "adult": False,
+                },
+            ]
+        }
+        with mock.patch.object(client, "_get", return_value=payload) as get:
+            classic = client.search_series("Orgoglio e pregiudizio")
+            modern = client.search_series("Orgoglio e pregiudizio", year=2026)
+            again = client.search_series("Orgoglio e pregiudizio", year=2026)
+            missing = client.search_series("Orgoglio e pregiudizio", year=2030)
+
+        self.assertEqual(classic["tmdb_id"], 11)
+        self.assertEqual(classic["year"], 1995)
+        self.assertEqual(modern["tmdb_id"], 99)
+        self.assertEqual(modern["year"], 2026)
+        self.assertEqual(again["tmdb_id"], 99)
+        self.assertIsNone(missing)
+        # Plain title, 2026, and the rejected 2030 lookup are separate cache entries.
+        self.assertEqual(get.call_count, 3)
+
+
 class TmdbEpisodeValidationTest(unittest.TestCase):
     def test_is_valid_tv_episode_uses_season_counts(self):
         client = TmdbClient("test-key", negative_ttl_seconds=3600)

@@ -33,6 +33,22 @@ class FolderMatchTest(unittest.TestCase):
             )
         )
 
+    def test_strict_year_does_not_reuse_yearless_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, "Orgoglio e pregiudizio"))
+            os.makedirs(os.path.join(tmp, "Orgoglio e pregiudizio (2026)"))
+
+            self.assertEqual(
+                find_strm_folder_match(tmp, "Orgoglio e pregiudizio (2026)"),
+                "Orgoglio e pregiudizio",
+            )
+            self.assertEqual(
+                find_strm_folder_match(
+                    tmp, "Orgoglio e pregiudizio (2026)", strict_year=True
+                ),
+                "Orgoglio e pregiudizio (2026)",
+            )
+
     def test_find_strm_folder_match_respects_year(self):
         with tempfile.TemporaryDirectory() as tmp:
             os.makedirs(os.path.join(tmp, "Il cacciatore di vampiri (2013)"))

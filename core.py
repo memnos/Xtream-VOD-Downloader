@@ -2379,7 +2379,9 @@ def _pick_folder_match(
     )
 
 
-def find_strm_folder_match(root: str, title: str) -> str | None:
+def find_strm_folder_match(
+    root: str, title: str, *, strict_year: bool = False
+) -> str | None:
     if not root or not os.path.isdir(root):
         return None
     target = normalize_title(title)
@@ -2390,13 +2392,18 @@ def find_strm_folder_match(root: str, title: str) -> str | None:
     if index is None:
         return None
 
-    exact = index.exact.get(target)
+    exact = list(index.exact.get(target) or [])
+    loose = list(index.loose.get(_loose_title_key(target)) or [])
+    if strict_year and target_year is not None:
+        # A year in the title is the edition. Do not reuse a year-less folder
+        # or a folder from another year that shares the normalized title.
+        exact = [(name, year) for name, year in exact if year == target_year]
+        loose = [(name, year) for name, year in loose if year == target_year]
     if exact:
         return _pick_folder_match(
             exact, target_year, target_norm=target, prefer_shortest_exact=True
         )
 
-    loose = index.loose.get(_loose_title_key(target))
     if loose:
         # Exclude exact-normalized duplicates already handled above; loose
         # matching only covers leading-article differences.
@@ -2426,18 +2433,25 @@ def find_folder_by_tmdb_id(root: str, tmdb_id: int | str | None) -> str | None:
     return sorted(names, key=len)[0]
 
 
-def resolve_series_folder_name(series_name: str, strm_path: str | None = None) -> str:
+def resolve_series_folder_name(
+    series_name: str,
+    strm_path: str | None = None,
+    *,
+    strict_year: bool = False,
+) -> str:
     if strm_path:
         from_strm = series_folder_from_strm_path(strm_path)
         if from_strm:
             return sanitize_filename(from_strm)
-    match = find_strm_folder_match(STRM_SERIES_PATH, series_name)
+    match = find_strm_folder_match(
+        STRM_SERIES_PATH, series_name, strict_year=strict_year
+    )
     if match:
         return sanitize_filename(match)
     # After .strm deletion the library path is gone; reuse an existing download
     # folder (preferring [tmdbid-…] names) instead of creating a plain duplicate.
     for root in SERIES_DOWNLOAD_PATHS:
-        match = find_strm_folder_match(root, series_name)
+        match = find_strm_folder_match(root, series_name, strict_year=strict_year)
         if match:
             return sanitize_filename(match)
     return sanitize_filename(series_name)
@@ -2705,8 +2719,11 @@ def build_episode_strm_path(
     dest_root: str,
     *,
     strm_path: str | None = None,
+    strict_year: bool = False,
 ) -> tuple[str, str]:
-    safe_series = resolve_series_folder_name(series_name, strm_path)
+    safe_series = resolve_series_folder_name(
+        series_name, strm_path, strict_year=strict_year
+    )
     season_folder = resolve_season_folder_name(safe_series, season, strm_path)
     folder = os.path.join(dest_root, safe_series, season_folder)
     filename = f"{safe_series} - S{int(season):02d}E{int(episode):02d}.strm"

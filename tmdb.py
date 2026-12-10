@@ -85,8 +85,8 @@ def clean_title(title: str) -> str:
 
 def _cache_key(media: str, cleaned: str, year: int | None) -> str:
     base = cleaned.lower()
-    if media == "movie" and year:
-        return f"movie:{base}:{year}"
+    if year and media in {"movie", "tv"}:
+        return f"{media}:{base}:{year}"
     return f"{media}:{base}"
 
 
@@ -313,12 +313,20 @@ class TmdbClient:
         self._store(key, entry)
         return entry
 
-    def search_series(self, raw_name: str) -> dict | None:
+    def search_series(self, raw_name: str, year: int | None = None) -> dict | None:
         cleaned = clean_title(raw_name)
         if not cleaned:
             return None
-        year = extract_year(raw_name)
-        key = _cache_key("tv", cleaned, None)
+        if year is None:
+            year = extract_year(raw_name)
+        else:
+            try:
+                year = int(year)
+            except (TypeError, ValueError):
+                year = extract_year(raw_name)
+        # Year is part of the key so two editions of the same title
+        # (1995 and 2026) do not share one cached match.
+        key = _cache_key("tv", cleaned, year)
         cached = self._cached(key)
         if cached is not None:
             return cached if cached.get("matched") else None
@@ -331,6 +339,8 @@ class TmdbClient:
         if payload is None:
             return None
         result = self._best_result(payload, year, date_key="first_air_date")
+        if result is not None and year and self._year_from(result.get("first_air_date")) != year:
+            result = None
         if not result:
             self._store_negative(key)
             return None
