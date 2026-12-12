@@ -92,16 +92,31 @@ class XtreamPassthroughSlotTest(unittest.TestCase):
         xtream_passthrough_end("ep-a", g2)
         xtream_passthrough_end("ep-a", g1)
 
-    def test_duplicate_play_does_not_take_index_slot(self):
+    def test_remux_and_subtitle_share_same_key_budget(self):
+        """Silo remux + embedded subtitle both open a full body on one episode."""
         from stream_proxy import xtream_passthrough_acquire, xtream_passthrough_end
 
         self.assertIsNone(xtream_passthrough_acquire("ep-a", mode="primary")[0])
+        # Second primary is allowed within XTREAM_SAME_KEY_SLOTS (remux + subs).
+        self.assertIsNone(xtream_passthrough_acquire("ep-a", mode="primary")[0])
+        # Third open of the same episode is denied.
         self.assertEqual(
-            xtream_passthrough_acquire("ep-a", mode="primary")[0], "ep-a"
+            xtream_passthrough_acquire("ep-a", mode="share")[0], "ep-a"
         )
-        self.assertIsNone(xtream_passthrough_acquire("ep-a", mode="share")[0])
         xtream_passthrough_end("ep-a")
         xtream_passthrough_end("ep-a")
+
+    def test_mediasource_long_read_counts_as_play(self):
+        from stream_proxy import _passthrough_request_origin
+
+        self.assertEqual(
+            _passthrough_request_origin("Silo/mediasource", is_probe=True), "scan"
+        )
+        self.assertEqual(
+            _passthrough_request_origin("Silo/mediasource", is_probe=False), "play"
+        )
+        self.assertEqual(_passthrough_request_origin("Silo/playback"), "play")
+        self.assertEqual(_passthrough_request_origin("Lavf/60.0"), "play")
 
     def test_same_episode_seek_preempts(self):
         import threading
