@@ -46,6 +46,10 @@ _REGISTRY_LOCK = threading.RLock()
 _REGISTRY_CACHE: dict | None = None
 _REGISTRY_DIRTY = 0
 _REGISTRY_FLUSH_EVERY = 250
+# mtime of the file currently reflected by _REGISTRY_CACHE. The HTTP process
+# and the sync process do not share memory; a newer file means the other
+# process registered titles this cache has not seen yet.
+_REGISTRY_LOADED_NS: int | None = None
 # Provider allows one Xtream connection. Same episode may use 2 slots
 # (play + MP4 moov/index). Skip intro/recap preempts those GETs.
 # A play aborts a library scan, never another play. The viewer who holds the
@@ -120,10 +124,16 @@ def _passthrough_slot_mode(
     return "primary"
 
 
-def _passthrough_request_origin(user_agent: str) -> str:
-    """Scan ffprobe uses Silo/mediasource. Playback relay uses Silo/playback."""
+def _passthrough_request_origin(user_agent: str, *, is_probe: bool = False) -> str:
+    """Classify the reader.
+
+    Silo library ffprobe uses ``Silo/mediasource`` for short probes (scan).
+    The same UA is also used for remux input and embedded-subtitle extract —
+    those long reads must count as play, or they are starved by the scan
+    policy and kicked when Lavf opens the ``.strm``.
+    """
     if "silo/mediasource" in (user_agent or "").lower():
-        return "scan"
+        return "scan" if is_probe else "play"
     return "play"
 
 
@@ -189,8 +199,13 @@ def xtream_passthrough_acquire(
                 wait_idle = True
             elif slot_mode == "share" and count < XTREAM_SAME_KEY_SLOTS:
                 return None, _xtream_take_slot(token, request_origin)
+            elif slot_mode == "primary" and count < XTREAM_SAME_KEY_SLOTS:
+                # Silo remux (video) + embedded subtitle extract both open a
+                # full body on the same episode. Allow the same-key budget.
+                return None, _xtream_take_slot(token, request_origin)
             elif slot_mode == "primary":
-                # Duplicate bytes=0- must not consume the index slot.
+                # Beyond the same-key budget, duplicate bytes=0- must not open
+                # another full Xtream body.
                 return holder, 0
             elif slot_mode != "preempt":
                 return holder, 0
@@ -409,28 +424,48 @@ def resolve_episode_subtitle_path(entry: dict) -> str | None:
     return None
 
 
-def _load_registry() -> dict:
-    """Return registry dict (cached in-process). Caller must hold _REGISTRY_LOCK."""
-    global _REGISTRY_CACHE
-    if _REGISTRY_CACHE is not None:
-        return _REGISTRY_CACHE
-    data = load_json_file(PROXY_REGISTRY_FILE, {"movies": {}, "episodes": {}})
-    if not isinstance(data, dict):
-        _REGISTRY_CACHE = {"movies": {}, "episodes": {}}
-        return _REGISTRY_CACHE
-    movies = data.get("movies")
-    if not isinstance(movies, dict):
-        movies = {}
-    episodes = data.get("episodes")
-    if not isinstance(episodes, dict):
-        episodes = {}
-    _REGISTRY_CACHE = {"movies": movies, "episodes": episodes}
+def _registry_mtime_ns() -> int | None:
+    try:
+        return os.stat(PROXY_REGISTRY_FILE).st_mtime_ns
+    except OSError:
+        return None
+
+
+def _store_registry(data: object, mtime_ns: int | None) -> dict:
+    """Replace the in-memory registry. Caller must hold _REGISTRY_LOCK."""
+    global _REGISTRY_CACHE, _REGISTRY_LOADED_NS
+    movies = data.get("movies") if isinstance(data, dict) else None
+    episodes = data.get("episodes") if isinstance(data, dict) else None
+    _REGISTRY_CACHE = {
+        "movies": movies if isinstance(movies, dict) else {},
+        "episodes": episodes if isinstance(episodes, dict) else {},
+    }
+    _REGISTRY_LOADED_NS = mtime_ns
     return _REGISTRY_CACHE
+
+
+def _load_registry() -> dict:
+    """Return registry dict (cached in-process). Caller must hold _REGISTRY_LOCK.
+
+    Reloads when another process replaces the file, unless this process still
+    has unsaved registrations. Those must not be dropped by a disk read.
+    """
+    if _REGISTRY_CACHE is not None and _REGISTRY_DIRTY > 0:
+        return _REGISTRY_CACHE
+    mtime_ns = _registry_mtime_ns()
+    if _REGISTRY_CACHE is not None and mtime_ns == _REGISTRY_LOADED_NS:
+        return _REGISTRY_CACHE
+    # Stat before the read. If the file is replaced mid-read, remember the
+    # older mtime so the next lookup reloads instead of keeping a mix.
+    data = load_json_file(PROXY_REGISTRY_FILE, {"movies": {}, "episodes": {}})
+    after_ns = _registry_mtime_ns()
+    remembered = mtime_ns if mtime_ns != after_ns else after_ns
+    return _store_registry(data, remembered)
 
 
 def _save_registry(data: dict) -> None:
     """Persist registry to disk. Caller must hold _REGISTRY_LOCK."""
-    global _REGISTRY_CACHE, _REGISTRY_DIRTY
+    global _REGISTRY_CACHE, _REGISTRY_DIRTY, _REGISTRY_LOADED_NS
     _REGISTRY_CACHE = data
     os.makedirs(os.path.dirname(PROXY_REGISTRY_FILE) or ".", exist_ok=True)
     tmp = PROXY_REGISTRY_FILE + ".tmp"
@@ -443,6 +478,9 @@ def _save_registry(data: dict) -> None:
     except OSError:
         pass
     _REGISTRY_DIRTY = 0
+    # This process just wrote the file. Remember that mtime so the next lookup
+    # does not parse the registry again.
+    _REGISTRY_LOADED_NS = _registry_mtime_ns()
 
 
 def flush_proxy_registry() -> None:
@@ -1052,7 +1090,7 @@ class ProxyHandler(BaseHTTPRequestHandler):
             is_probe=is_probe,
             head_only=head_only,
         )
-        request_origin = _passthrough_request_origin(ua)
+        request_origin = _passthrough_request_origin(ua, is_probe=is_probe or head_only)
         print(
             f"[stream_proxy] begin {'HEAD' if head_only else 'GET'} "
             f"key={job.key[:12]} probe={int(is_probe)} mode={slot_mode_preview} "
