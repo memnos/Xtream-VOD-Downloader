@@ -39,6 +39,7 @@ from core import (
     local_download_exists_for_strm,
     movie_folder_from_strm_path,
     normalize_episodes_map,
+    SEASON_DIR_RE,
     probe_stream_media_info,
     read_strm_url,
     request_xtream_api,
@@ -211,12 +212,63 @@ def _fetch_series_catalog(
     return data
 
 
+_M3U_CACHE_FILE = os.path.join(DATA_DIR, "series_m3u_cache.m3u")
+_SERIES_SYNC_STATE_FILE = os.path.join(DATA_DIR, "series_sync_state.json")
+_SERIES_API_ERROR_BURST = 15
+
+
 def _m3u_url(host: str, user: str, password: str) -> str:
-    return (
-        f"{host.rstrip('/')}/get.php?username={quote(user, safe='')}"
-        f"&password={quote(password, safe='')}"
-        "&type=m3u_plus&output=ts"
-    )
+    return _m3u_urls(host, user, password)[0]
+
+
+def _m3u_urls(host: str, user: str, password: str) -> list[str]:
+    base = host.rstrip("/")
+    q_user = quote(user, safe="")
+    q_password = quote(password, safe="")
+    return [
+        (
+            f"{base}/get.php?username={q_user}"
+            f"&password={q_password}&type=m3u_plus&output=ts"
+        ),
+        (
+            f"{base}/get.php?username={q_user}"
+            f"&password={q_password}&type=m3u_plus&output=m3u8"
+        ),
+        (
+            f"{base}/get.php?username={q_user}"
+            f"&password={q_password}&type=m3u&output=ts"
+        ),
+        f"{base}/playlist/{q_user}/{q_password}/m3u_plus",
+    ]
+
+
+def _redact_provider_url(text: str) -> str:
+    cleaned = re.sub(r"(password=)[^&\s]+", r"\1***", text or "", flags=re.IGNORECASE)
+    cleaned = re.sub(r"(username=)[^&\s]+", r"\1***", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"/playlist/[^/\s]+/[^/\s]+/", "/playlist/***/***/", cleaned)
+    return cleaned
+
+
+def _m3u_cache_path() -> str:
+    return _M3U_CACHE_FILE
+
+
+def _save_m3u_cache(text: str) -> None:
+    path = _m3u_cache_path()
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    temporary = path + ".tmp"
+    with open(temporary, "w", encoding="utf-8") as handle:
+        handle.write(text)
+    os.replace(temporary, path)
+
+
+def _load_m3u_cache() -> str:
+    path = _m3u_cache_path()
+    try:
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            return handle.read()
+    except OSError:
+        return ""
 
 
 def _parse_m3u_attrs(line: str) -> tuple[dict[str, str], str]:
@@ -226,8 +278,9 @@ def _parse_m3u_attrs(line: str) -> tuple[dict[str, str], str]:
 
 
 def _series_key(name: str) -> str:
+    # Keep every alphabet: a Japanese or Thai title must not become empty.
     cleaned = clean_title(name) or name
-    return re.sub(r"[^a-z0-9]+", "", cleaned.lower())
+    return re.sub(r"[\W_]+", "", cleaned.lower())
 
 
 def _parse_episode_title(title: str) -> tuple[str, int, int] | None:
@@ -255,28 +308,14 @@ def _episode_ext_from_url(url: str, fallback: str = "mp4") -> str:
         return fallback
 
 
-def _download_m3u_series_index(
-    host: str,
-    user: str,
-    password: str,
-) -> tuple[dict[str, list[dict]], int]:
-    headers = {
-        "Accept-Encoding": "identity",
-        "User-Agent": "Xtream-VOD-Downloader/1.0",
-        "Connection": "close",
-    }
-    response = requests.get(
-        _m3u_url(host, user, password),
-        headers=headers,
-        timeout=(10, 300),
-    )
-    response.raise_for_status()
-
+def _parse_m3u_series_index(text: str) -> tuple[dict[str, list[dict]], int]:
     index: dict[str, list[dict]] = {}
     total = 0
     pending_attrs: dict[str, str] = {}
     pending_display = ""
-    for raw_line in response.text.splitlines():
+    block = -1
+    previous: tuple | None = None
+    for raw_line in (text or "").splitlines():
         line = raw_line.strip()
         if not line:
             continue
@@ -300,7 +339,18 @@ def _download_m3u_series_index(
             pending_attrs, pending_display = {}, ""
             continue
         series_name, season, episode = parsed
+        # The playlist lists one series after the other. A new block starts when
+        # name or category change, or when the episode numbers start over.
+        identity = (series_name, pending_attrs.get("group-title", ""))
+        if (
+            previous is None
+            or previous[0] != identity
+            or (season, episode) <= previous[1]
+        ):
+            block += 1
+        previous = (identity, (season, episode))
         entry = {
+            "block": block,
             "series_name": series_name,
             "season": season,
             "episode": episode,
@@ -315,22 +365,369 @@ def _download_m3u_series_index(
     return index, total
 
 
-def _m3u_episodes_for_series(index: dict[str, list[dict]], series_name: str) -> list[dict]:
-    key = _series_key(series_name)
-    if not key:
-        return []
-    episodes = index.get(key, [])
-    if episodes:
-        return episodes
+def _download_m3u_text(host: str, user: str, password: str) -> str:
+    headers = {
+        "Accept-Encoding": "identity",
+        "User-Agent": "Xtream-VOD-Downloader/1.0",
+        "Connection": "close",
+    }
+    errors: list[str] = []
+    for url in _m3u_urls(host, user, password):
+        try:
+            response = requests.get(
+                url,
+                headers=headers,
+                timeout=(10, 300),
+            )
+            response.raise_for_status()
+            text = response.text or ""
+            if "#EXTM3U" not in text and "#EXTINF" not in text:
+                errors.append("response is not an M3U playlist")
+                continue
+            return text
+        except Exception as exc:
+            errors.append(_redact_provider_url(str(exc)))
+    raise RuntimeError("; ".join(errors) or "M3U download failed")
 
-    # Some playlists include extra country/language tags in either source.
-    # Use a conservative one-way containment fallback to avoid matching short titles broadly.
-    if len(key) < 6:
-        return []
-    for candidate_key, candidate_episodes in index.items():
-        if key in candidate_key or candidate_key in key:
-            return candidate_episodes
-    return []
+
+def _download_m3u_series_index(
+    host: str,
+    user: str,
+    password: str,
+) -> tuple[dict[str, list[dict]], int, str]:
+    """Return (index, episode_count, source) where source is live or cache."""
+    live_error = ""
+    try:
+        text = _download_m3u_text(host, user, password)
+        index, total = _parse_m3u_series_index(text)
+        if total <= 0:
+            raise RuntimeError("M3U playlist contained no series episodes")
+        try:
+            _save_m3u_cache(text)
+        except OSError:
+            pass
+        return index, total, "live"
+    except Exception as exc:
+        live_error = _redact_provider_url(str(exc))
+
+    cached = _load_m3u_cache()
+    if cached:
+        index, total = _parse_m3u_series_index(cached)
+        if total > 0:
+            return index, total, "cache"
+    raise RuntimeError(live_error or "M3U download failed")
+
+
+def _load_series_sync_state() -> dict[str, dict]:
+    try:
+        with open(_SERIES_SYNC_STATE_FILE, encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, json.JSONDecodeError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    out: dict[str, dict] = {}
+    for key, value in data.items():
+        if isinstance(value, dict):
+            out[str(key)] = value
+    return out
+
+
+def _save_series_sync_state(state: dict[str, dict]) -> None:
+    path = _SERIES_SYNC_STATE_FILE
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    temporary = path + ".tmp"
+    with open(temporary, "w", encoding="utf-8") as handle:
+        json.dump(state, handle)
+    os.replace(temporary, path)
+
+
+def _series_last_modified(series: dict) -> str:
+    value = series.get("last_modified")
+    if value is None:
+        return ""
+    text = str(value).strip()
+    return text
+
+
+def _folder_has_strm(folder: str) -> bool:
+    if not folder or not os.path.isdir(folder):
+        return False
+    for _root, _dirs, files in os.walk(folder):
+        for name in files:
+            if name.lower().endswith(".strm"):
+                return True
+    return False
+
+
+def _remember_folder_strm_paths(folder: str, expected_paths: set[str] | None) -> int:
+    if expected_paths is None or not folder or not os.path.isdir(folder):
+        return 0
+    found = 0
+    for root, _dirs, files in os.walk(folder):
+        for name in files:
+            if not name.lower().endswith(".strm"):
+                continue
+            expected_paths.add(os.path.realpath(os.path.join(root, name)))
+            found += 1
+    return found
+
+
+def _series_unchanged_folder(
+    series: dict,
+    series_id: str,
+    state: dict[str, dict],
+) -> str:
+    last_modified = _series_last_modified(series)
+    if not series_id or not last_modified:
+        return ""
+    previous = state.get(series_id) or {}
+    if str(previous.get("last_modified") or "") != last_modified:
+        return ""
+    folder = str(previous.get("folder") or "").strip()
+    if folder and _folder_has_strm(folder):
+        return folder
+    return ""
+
+
+def _record_series_sync_state(
+    state: dict[str, dict],
+    series: dict,
+    series_id: str,
+    folder: str,
+) -> None:
+    last_modified = _series_last_modified(series)
+    folder = (folder or "").strip()
+    if not series_id or not last_modified or not folder:
+        return
+    state[series_id] = {"last_modified": last_modified, "folder": folder}
+
+
+def _label_key(text: str) -> str:
+    return re.sub(r"[^a-z0-9+]+", "", (text or "").lower())
+
+
+def _order_is_reliable(pairs: list[tuple[int, int]]) -> int:
+    """1 / -1 when the second value follows / reverses the first one, else 0."""
+    ordered = [value for _block, value in sorted(pairs)]
+    steps = len(ordered) - 1
+    if steps < 5:
+        return 0
+    rising = sum(1 for a, b in zip(ordered, ordered[1:]) if b > a)
+    if rising >= steps * 0.98:
+        return 1
+    if steps - rising >= steps * 0.98:
+        return -1
+    return 0
+
+
+def _assign_m3u_blocks(
+    index: dict[str, list[dict]],
+    catalog: list[dict],
+    category_map: dict[str, str],
+) -> tuple[dict[str, list[dict]], set[str]]:
+    """Pair playlist blocks with catalog series without calling the series API.
+
+    Returns (series_id -> episodes, ids that cannot be paired safely). Ids in
+    neither result are simply not in the playlist.
+    """
+    names: dict[str, str] = {}
+    categories: dict[str, set[str]] = {}
+    position: dict[str, int] = {}
+    for pos, series in enumerate(catalog):
+        sid = str(series.get("series_id") or "").strip()
+        name = str(series.get("name") or "").strip()
+        if not sid or not name:
+            continue
+        names.setdefault(sid, name)
+        position.setdefault(sid, pos)
+        raw_ids = series.get("category_ids")
+        cat_ids = list(raw_ids) if isinstance(raw_ids, (list, tuple)) else []
+        cat_ids.append(series.get("category_id"))
+        categories.setdefault(sid, set()).update(
+            _label_key(category_map.get(str(cid), "")) for cid in cat_ids if cid
+        )
+        categories[sid].discard("")
+    known_groups = {_label_key(label) for label in category_map.values()} - {""}
+
+    ids_by_key: dict[str, list[str]] = {}
+    for sid, name in names.items():
+        key = _series_key(name)
+        if key:
+            ids_by_key.setdefault(key, []).append(sid)
+
+    def blocks_for(key: str) -> dict[int, list[dict]]:
+        blocks: dict[int, list[dict]] = {}
+        for entry in index.get(key, []):
+            blocks.setdefault(entry["block"], []).append(entry)
+        return blocks
+
+    # Language/country tags may differ between sources: accept a longer or
+    # shorter title only when exactly one unclaimed playlist title fits.
+    free_keys = [key for key in index if key not in ids_by_key and len(key) >= 6]
+    borrowed: dict[str, list[str]] = {}
+    for key in ids_by_key:
+        if key in index or len(key) < 6:
+            continue
+        near = [other for other in free_keys if key in other or other in key]
+        if len(near) == 1:
+            borrowed.setdefault(near[0], []).append(key)
+    lookup = {keys[0]: other for other, keys in borrowed.items() if len(keys) == 1}
+
+    assigned: dict[str, list[dict]] = {}
+    doubtful: set[str] = set()
+    anchors: dict[str, list[tuple[int, str]]] = {}
+    pending: list[tuple[str, list[str], list[int], dict[int, list[dict]]]] = []
+
+    def assign(sid: str, block: int, blocks: dict[int, list[dict]]) -> None:
+        assigned[sid] = blocks[block]
+        group = _label_key(blocks[block][0].get("group_title", ""))
+        anchors.setdefault(group, []).append((block, sid))
+
+    for key, sids in ids_by_key.items():
+        blocks = blocks_for(lookup.get(key, key))
+        if not blocks:
+            continue
+        group_of = {
+            block: _label_key(entries[0].get("group_title", ""))
+            for block, entries in blocks.items()
+        }
+        open_ids = list(sids)
+        open_blocks = set(blocks)
+
+        def fits(sid: str, block: int) -> bool:
+            # A label the catalog does not know cannot rule a series out.
+            return (
+                group_of[block] in categories[sid]
+                or group_of[block] not in known_groups
+                or not categories[sid]
+            )
+
+        progress = True
+        while progress:
+            progress = False
+            for sid in list(open_ids):
+                options = [b for b in open_blocks if fits(sid, b)]
+                if len(options) != 1:
+                    continue
+                if any(fits(other, options[0]) for other in open_ids if other != sid):
+                    continue
+                assign(sid, options[0], blocks)
+                open_ids.remove(sid)
+                open_blocks.discard(options[0])
+                progress = True
+
+        by_group: dict[frozenset, list[str]] = {}
+        for sid in open_ids:
+            options = frozenset(b for b in open_blocks if fits(sid, b))
+            if options:
+                by_group.setdefault(options, []).append(sid)
+        for options, group_ids in by_group.items():
+            shared = any(
+                other_options & options
+                for other_options in by_group
+                if other_options != options
+            )
+            ordered = sorted(options)
+            if len(group_ids) == 1 and not shared:
+                numbers = [
+                    (entry["season"], entry["episode"])
+                    for block in ordered
+                    for entry in blocks[block]
+                ]
+                same_group = len({group_of[block] for block in ordered}) == 1
+                if same_group and len(numbers) == len(set(numbers)):
+                    # One series whose episodes are not listed in order.
+                    assigned[group_ids[0]] = [
+                        entry for block in ordered for entry in blocks[block]
+                    ]
+                    continue
+            if (
+                not shared
+                and len(group_ids) == len(ordered)
+                and len({group_of[block] for block in ordered}) == 1
+            ):
+                pending.append((group_of[ordered[0]], group_ids, ordered, blocks))
+            else:
+                doubtful.update(group_ids)
+
+    # Same title and same category: only the listing order tells them apart.
+    # Trust it when the series already paired in that category confirm it.
+    def series_number(sid: str) -> int:
+        return int(sid) if sid.isdigit() else 0
+
+    rules: dict[str, tuple] = {}
+    for group, group_ids, ordered, blocks in pending:
+        if group not in rules:
+            rules[group] = (None, 0)
+            for value in (position.__getitem__, series_number):
+                direction = _order_is_reliable(
+                    [(block, value(sid)) for block, sid in anchors.get(group, [])]
+                )
+                if direction:
+                    rules[group] = (value, direction)
+                    break
+        value, direction = rules[group]
+        if not direction:
+            doubtful.update(group_ids)
+            continue
+        ranked = sorted(group_ids, key=value, reverse=direction < 0)
+        for sid, block in zip(ranked, ordered):
+            assigned[sid] = blocks[block]
+    return assigned, doubtful
+
+
+def _library_folder_key(folder_name: str) -> str:
+    name = re.sub(r"\s*\[[^\]]*\]\s*$", "", folder_name)
+    name = re.sub(r"\s*\(\d{4}\)\s*$", "", name)
+    return _series_key(name)
+
+
+def _library_folders_by_key(series_output: str) -> dict[str, list[str]]:
+    folders: dict[str, list[str]] = {}
+    try:
+        with os.scandir(series_output) as entries:
+            for entry in entries:
+                if entry.is_dir():
+                    key = _library_folder_key(entry.name)
+                    if key:
+                        folders.setdefault(key, []).append(entry.path)
+    except OSError:
+        pass
+    return folders
+
+
+def _protect_series_files(
+    series_name: str,
+    year: int | None,
+    series_output: str,
+    *,
+    tmdb_client: TmdbClient | None,
+    config: dict,
+    state_folder: str,
+    folders_by_key: dict[str, list[str]],
+    expected_paths: set[str],
+) -> int:
+    """Keep the existing .strm of a series this sync could not process."""
+    folders = set(folders_by_key.get(_series_key(series_name), []))
+    if state_folder:
+        folders.add(state_folder)
+    for wanted_year in {None, year}:
+        match, _hint = _resolve_series_naming(
+            series_name, tmdb_client, config, year=wanted_year
+        )
+        if match:
+            path = _series_episode_path(series_name, match, True, 1, 1, series_output)
+            folders.add(os.path.dirname(os.path.dirname(path)))
+            folders.update(
+                folders_by_key.get(_series_key(str(match.get("title") or "")), [])
+            )
+    root = os.path.realpath(series_output)
+    return sum(
+        _remember_folder_strm_paths(folder, expected_paths)
+        for folder in folders
+        if os.path.realpath(folder).startswith(root + os.sep)
+    )
 
 
 def _exclusion_reason(
@@ -799,6 +1196,42 @@ def _resolve_series_naming(
     return None, "unmatched"
 
 
+def _resolve_catalog_series_naming(
+    series_name: str,
+    tmdb_client: TmdbClient | None,
+    config: dict,
+    year: int | None,
+    episodes: list[dict],
+) -> tuple[dict | None, str]:
+    """Name lookup corrected by the release year the provider declares.
+
+    A short title alone often matches a different show ("Solo" -> "Solo
+    Leveling"). When the years disagree, a result for the declared year wins,
+    unless the plain match covers more of the listed episodes: provider dates
+    can be wrong too.
+    """
+    match, hint = _resolve_series_naming(series_name, tmdb_client, config)
+    if match and year and match.get("year") and int(match["year"]) != int(year):
+        exact, _hint = _resolve_series_naming(
+            series_name, tmdb_client, config, year=year
+        )
+        if exact:
+            numbers = {(ep.get("season"), ep.get("episode")) for ep in episodes}
+
+            def covered(candidate: dict) -> int:
+                return sum(
+                    tmdb_client.is_valid_tv_episode(
+                        candidate.get("tmdb_id"), season, episode
+                    )
+                    is True
+                    for season, episode in numbers
+                )
+
+            if covered(exact) >= covered(match):
+                return exact, ""
+    return match, hint
+
+
 def _series_episode_path(
     series_name: str,
     match: dict | None,
@@ -1020,6 +1453,7 @@ def _sync_series_item(
         "tmdb_filtered": 0,
         "created_paths": [],
         "split_folder": "",
+        "folder": "",
     }
     series_id = series.get("series_id")
     series_name = str(series.get("name") or "").strip()
@@ -1031,7 +1465,8 @@ def _sync_series_item(
     else:
         try:
             info = get_series_info(host, user, password, series_id)
-        except RuntimeError:
+        except RuntimeError as exc:
+            counts["error_detail"] = _redact_provider_url(str(exc))
             # Provider error on this series (e.g. 404 for a removed series_id).
             # Skip it without aborting the whole scan.
             counts["errors"] = 1
@@ -1151,6 +1586,8 @@ def _sync_series_item(
                 or os.path.basename(os.path.dirname(os.path.dirname(strm_path)))
                 or series_name
             )
+            if not counts.get("folder"):
+                counts["folder"] = os.path.dirname(os.path.dirname(strm_path))
             auto_cfg = load_auto_download_config()
             url = resolve_episode_play_url(
                 series_folder=series_folder,
@@ -1194,6 +1631,9 @@ def _sync_series_m3u_item(
     tmdb_client: TmdbClient | None,
     config: dict,
     expected_paths: set[str] | None = None,
+    library_name: str | None = None,
+    tmdb_year: int | None = None,
+    claimed_paths: set[str] | None = None,
 ) -> dict[str, int]:
     counts = {
         "created": 0,
@@ -1205,16 +1645,27 @@ def _sync_series_m3u_item(
         "errors": 0,
         "tmdb_filtered": 0,
         "created_paths": [],
+        "split_folder": "",
+        "folder": "",
     }
     series_name = str(series.get("name") or "").strip()
     if not series_name:
         return counts
 
-    match, hint = _resolve_series_naming(series_name, tmdb_client, config)
+    folder_title = (library_name or series_name).strip() or series_name
+    strict_year = folder_title != series_name
+    if strict_year:
+        match, hint = _resolve_series_naming(
+            series_name, tmdb_client, config, year=tmdb_year
+        )
+    else:
+        match, hint = _resolve_catalog_series_naming(
+            series_name, tmdb_client, config, tmdb_year, episodes
+        )
     if hint == "adult":
         counts["excluded"] = 1
         return counts
-    if hint == "unmatched":
+    if hint == "unmatched" and not strict_year:
         counts["unmatched"] = 1
         return counts
     use_tmdb = tmdb_client is not None and bool(match)
@@ -1233,12 +1684,28 @@ def _sync_series_m3u_item(
         if not url:
             continue
         strm_path = _series_episode_path(
-            series_name, match, use_tmdb, season, episode_num, series_output
+            folder_title,
+            match,
+            use_tmdb,
+            season,
+            episode_num,
+            series_output,
+            strict_year=strict_year,
         )
         real_path = os.path.realpath(strm_path)
         if real_path in seen_paths:
             continue
         seen_paths.add(real_path)
+        if strict_year and not counts["split_folder"]:
+            counts["split_folder"] = os.path.basename(
+                os.path.dirname(os.path.dirname(strm_path))
+            )
+        if claimed_paths is not None:
+            if real_path in claimed_paths:
+                # Another edition of the same show already owns this episode.
+                counts["skipped"] += 1
+                continue
+            claimed_paths.add(real_path)
         if filter_tmdb and _apply_tmdb_episode_filter(
             tmdb_client=tmdb_client,
             match=match,
@@ -1257,6 +1724,8 @@ def _sync_series_m3u_item(
             or os.path.basename(os.path.dirname(os.path.dirname(strm_path)))
             or series_name
         )
+        if not counts.get("folder"):
+            counts["folder"] = os.path.dirname(os.path.dirname(strm_path))
         ext = str(ep.get("ext") or _episode_ext_from_url(url) or "mp4")
         auto_cfg = load_auto_download_config()
         play_url = resolve_episode_play_url(
@@ -1363,6 +1832,47 @@ def _cleanup_guard_allows(root: str, expected_paths: set[str], min_ratio: float)
             f"({ratio:.1%} < {min_ratio:.0%})"
         )
     return True, f"expected {expected_count} paths for {existing_count} existing .strm"
+
+
+def _silo_scan_folders_for_strm_paths(paths: list[str]) -> list[str]:
+    folders: list[str] = []
+    seen: set[str] = set()
+    for path in paths:
+        if not path:
+            continue
+        folder = os.path.dirname(path)
+        if SEASON_DIR_RE.match(os.path.basename(folder) or ""):
+            folder = os.path.dirname(folder)
+        real = os.path.realpath(folder)
+        if real in seen or not os.path.isdir(real):
+            continue
+        seen.add(real)
+        folders.append(real)
+    return folders
+
+
+def _request_silo_scans_after_sync(paths: list[str], status: dict) -> None:
+    auto = load_auto_download_config()
+    if not auto.get("silo_enabled"):
+        return
+    folders = _silo_scan_folders_for_strm_paths(paths)
+    if not folders:
+        return
+    try:
+        from library_strm_watch import request_silo_rescan
+
+        result = request_silo_rescan(folders)
+        parts = []
+        if result["folders"]:
+            parts.append(f"{result['folders']} folder scan(s)")
+        if result["libraries"]:
+            parts.append(f"{result['libraries']} full library scan(s)")
+        note = f"Silo: {' and '.join(parts) or 'no scan'} requested for {len(folders)} changed folder(s)"
+        if result["failed"]:
+            note += f", {result['failed']} not covered"
+        _append_log(status, note)
+    except Exception as exc:
+        _append_log(status, f"Silo scan not started: {exc}")
 
 
 def _refresh_media_libraries(config: dict) -> None:
@@ -1795,11 +2305,66 @@ def run_strm_sync(host: str, user: str, password: str, config: dict | None = Non
                 f"Series: {len(filtered_series)} to sync, {status['series_excluded']} excluded",
             )
 
+            m3u_index: dict[str, list[dict]] | None = None
+            if series_source in {"m3u", "m3u_api_fallback"}:
+                status["progress_text"] = "Downloading M3U playlist..."
+                _append_log(status, status["progress_text"])
+                _save_status(status)
+                try:
+                    m3u_index, m3u_episode_count, m3u_origin = _download_m3u_series_index(
+                        host, user, password
+                    )
+                    origin_label = (
+                        "cached playlist" if m3u_origin == "cache" else "provider"
+                    )
+                    _append_log(
+                        status,
+                        (
+                            f"M3U parsed: {m3u_episode_count} series episodes "
+                            f"across {len(m3u_index)} titles ({origin_label})"
+                        ),
+                    )
+                    if m3u_origin == "cache":
+                        status["last_error"] = "M3U download failed; using cached playlist"
+                        _append_log(status, status["last_error"])
+                except Exception as exc:
+                    status["last_error"] = (
+                        f"M3U download failed: {_redact_provider_url(str(exc))}"
+                    )
+                    _append_log(status, status["last_error"])
+                    if series_source == "m3u":
+                        m3u_index = {}
+                    else:
+                        m3u_index = None
+
             editions = _same_title_edition_ids(filtered_series)
             edition_info: dict[str, dict | None] = {}
+            # The catalog already carries the release date of every series.
             edition_year: dict[str, int | None] = {}
+            for series in filtered_series:
+                sid = str(series.get("series_id") or "")
+                year = _release_year_from_series_info({"info": series})
+                if year is not None or sid not in edition_year:
+                    edition_year[sid] = year
+            series_aborted = False
+            m3u_assigned: dict[str, list[dict]] = {}
+            m3u_doubtful: set[str] = set()
+            if m3u_index:
+                m3u_assigned, m3u_doubtful = _assign_m3u_blocks(
+                    m3u_index, series_list, series_category_map
+                )
+                _append_log(
+                    status,
+                    (
+                        f"Playlist paired with catalog: {len(m3u_assigned)} series, "
+                        f"{len(m3u_doubtful)} uncertain"
+                    ),
+                )
+            elif series_source == "m3u":
+                series_aborted = True
+                _append_log(status, "Series sync stopped: no playlist available")
             if editions:
-                needed = sorted({sid for ids in editions.values() for sid in ids})
+                needed = {sid for ids in editions.values() for sid in ids}
                 _append_log(
                     status,
                     (
@@ -1807,43 +2372,46 @@ def run_strm_sync(host: str, user: str, password: str, config: dict | None = Non
                         f"across {len(editions)} titles"
                     ),
                 )
-                for sid in needed:
+                edition_errors = 0
+                # Only without a playlist: one API call per series gets blocked.
+                for sid in [] if m3u_index or series_aborted else sorted(needed):
+                    if edition_year.get(sid) is not None:
+                        continue
                     try:
                         info = get_series_info(host, user, password, sid)
-                    except RuntimeError:
+                        edition_errors = 0
+                    except RuntimeError as exc:
                         info = None
+                        edition_errors += 1
+                        if edition_errors >= _SERIES_API_ERROR_BURST:
+                            series_aborted = True
+                            status["last_error"] = (
+                                "Series API failed repeatedly; stopping series sync: "
+                                f"{_redact_provider_url(str(exc))}"
+                            )
+                            _append_log(status, status["last_error"])
+                            break
                     edition_info[sid] = info if isinstance(info, dict) else None
                     edition_year[sid] = _release_year_from_series_info(edition_info[sid])
             logged_splits: set[str] = set()
+            series_sync_state = _load_series_sync_state()
+            consecutive_api_errors = 0
+            claimed_paths: set[str] = set()
+            seen_series_ids: set[str] = set()
+            missing_names: list[str] = []
+            doubtful_names: list[str] = []
+            protected_files = 0
+            folders_by_key = (
+                _library_folders_by_key(series_output) if remove_missing else {}
+            )
 
-            m3u_index: dict[str, list[dict]] | None = None
-            if series_source in {"m3u", "m3u_api_fallback"}:
-                status["progress_text"] = "Downloading M3U playlist..."
-                _append_log(status, status["progress_text"])
-                _save_status(status)
-                try:
-                    m3u_index, m3u_episode_count = _download_m3u_series_index(
-                        host, user, password
-                    )
-                    _append_log(
-                        status,
-                        (
-                            f"M3U parsed: {m3u_episode_count} series episodes "
-                            f"across {len(m3u_index)} titles"
-                        ),
-                    )
-                except Exception as exc:
-                    status["last_error"] = f"M3U download failed: {exc}"
-                    _append_log(status, status["last_error"])
-                    if series_source == "m3u":
-                        m3u_index = {}
-                    else:
-                        m3u_index = None
-
-            for idx, series in enumerate(filtered_series):
+            for idx, series in enumerate([] if series_aborted else filtered_series):
                 status["progress"] = (idx + 1) / max(len(filtered_series), 1)
                 series_name = str(series.get("name") or "")
                 series_id = str(series.get("series_id") or "")
+                if series_id in seen_series_ids:
+                    continue  # same series listed under several categories
+                seen_series_ids.add(series_id)
                 title_key = _series_key(series_name)
                 peers = [
                     (peer_id, edition_year.get(peer_id))
@@ -1865,65 +2433,120 @@ def run_strm_sync(host: str, user: str, password: str, config: dict | None = Non
                     _save_status(status)
                     if tmdb_client is not None:
                         tmdb_client.save_cache()
+                keep_existing = False
                 try:
                     counts: dict[str, int]
-                    episodes = (
-                        _m3u_episodes_for_series(m3u_index, series_name)
-                        if m3u_index is not None and not split_by_catalog
-                        else []
+                    unchanged_folder = _series_unchanged_folder(
+                        series, series_id, series_sync_state
                     )
-                    if episodes:
-                        counts = _sync_series_m3u_item(
-                            series,
-                            episodes,
-                            series_output,
-                            update_existing=update_existing,
-                            tmdb_client=tmdb_client,
-                            config=config,
-                            expected_paths=expected_episode_paths if remove_missing else None,
+                    if unchanged_folder:
+                        folder_paths: set[str] = set()
+                        skipped = _remember_folder_strm_paths(
+                            unchanged_folder, folder_paths
                         )
-                        status["series_from_m3u"] += 1
-                    elif series_source == "m3u" and not split_by_catalog:
+                        claimed_paths.update(folder_paths)
+                        if remove_missing:
+                            expected_episode_paths.update(folder_paths)
                         counts = {
                             "created": 0,
                             "updated": 0,
-                            "skipped": 0,
+                            "skipped": skipped,
                             "removed": 0,
                             "excluded": 0,
                             "unmatched": 0,
                             "errors": 0,
                             "tmdb_filtered": 0,
+                            "created_paths": [],
+                            "folder": unchanged_folder,
                         }
-                        if m3u_index is not None:
-                            status["series_m3u_missing"] += 1
+                        consecutive_api_errors = 0
                     else:
-                        item_kwargs: dict = {}
-                        if isinstance(edition_info.get(series_id), dict):
-                            item_kwargs["preloaded_info"] = edition_info[series_id]
-                        if split_by_catalog:
-                            item_kwargs["library_name"] = library_name
-                            item_kwargs["tmdb_year"] = edition_year.get(series_id)
-                        elif peers:
-                            item_kwargs["keep_shared_folder"] = True
-                        counts = _sync_series_item(
-                            series,
-                            host,
-                            user,
-                            password,
+                        episodes = m3u_assigned.get(series_id) or []
+                        if episodes:
+                            counts = _sync_series_m3u_item(
+                                series,
+                                episodes,
+                                series_output,
+                                update_existing=update_existing,
+                                tmdb_client=tmdb_client,
+                                config=config,
+                                expected_paths=expected_episode_paths if remove_missing else None,
+                                library_name=library_name,
+                                tmdb_year=edition_year.get(series_id),
+                                claimed_paths=claimed_paths,
+                            )
+                            status["series_from_m3u"] += 1
+                            consecutive_api_errors = 0
+                        elif m3u_index:
+                            # Never call the API once per series here: the provider
+                            # blocks the account after a few dozen requests.
+                            counts = {
+                                "created": 0,
+                                "updated": 0,
+                                "skipped": 0,
+                                "removed": 0,
+                                "excluded": 0,
+                                "unmatched": 0,
+                                "errors": 0,
+                                "tmdb_filtered": 0,
+                            }
+                            if series_id in m3u_doubtful:
+                                doubtful_names.append(series_name)
+                            else:
+                                missing_names.append(series_name)
+                                status["series_m3u_missing"] += 1
+                            keep_existing = True
+                        else:
+                            item_kwargs: dict = {}
+                            if isinstance(edition_info.get(series_id), dict):
+                                item_kwargs["preloaded_info"] = edition_info[series_id]
+                            if split_by_catalog:
+                                item_kwargs["library_name"] = library_name
+                                item_kwargs["tmdb_year"] = edition_year.get(series_id)
+                            elif peers:
+                                item_kwargs["keep_shared_folder"] = True
+                            counts = _sync_series_item(
+                                series,
+                                host,
+                                user,
+                                password,
+                                series_output,
+                                update_existing=update_existing,
+                                tmdb_client=tmdb_client,
+                                config=config,
+                                expected_paths=expected_episode_paths if remove_missing else None,
+                                **item_kwargs,
+                            )
+                            status["series_from_api"] += 1
+                            if counts.get("errors"):
+                                consecutive_api_errors += 1
+                            else:
+                                consecutive_api_errors = 0
+                            if consecutive_api_errors >= _SERIES_API_ERROR_BURST:
+                                series_aborted = True
+                                status["last_error"] = (
+                                    "Series API failed repeatedly; stopping series sync: "
+                                    f"{counts.get('error_detail') or 'unknown error'}"
+                                )
+                                _append_log(status, status["last_error"])
+                    if remove_missing and (keep_existing or counts.get("unmatched")):
+                        previous = series_sync_state.get(series_id) or {}
+                        protected_files += _protect_series_files(
+                            series_name,
+                            edition_year.get(series_id),
                             series_output,
-                            update_existing=update_existing,
                             tmdb_client=tmdb_client,
                             config=config,
-                            expected_paths=expected_episode_paths if remove_missing else None,
-                            **item_kwargs,
+                            state_folder=str(previous.get("folder") or ""),
+                            folders_by_key=folders_by_key,
+                            expected_paths=expected_episode_paths,
                         )
-                        status["series_from_api"] += 1
-                        if m3u_index is not None:
-                            status["series_m3u_missing"] += 1
                 except Exception:
                     # Any unexpected per-series error must not abort the whole scan.
                     status["series_errors"] += 1
                     continue
+                if series_aborted:
+                    break
                 status["episodes_created"] += counts["created"]
                 status["episodes_updated"] += counts["updated"]
                 status["episodes_skipped"] += counts["skipped"]
@@ -1949,6 +2572,39 @@ def run_strm_sync(host: str, user: str, password: str, config: dict | None = Non
                     status["series_created"] += 1
                 elif counts["created"] > 0 or counts["updated"] > 0:
                     status["series_updated"] += 1
+                _record_series_sync_state(
+                    series_sync_state,
+                    series,
+                    series_id,
+                    str(counts.get("folder") or ""),
+                )
+
+            for label, skipped_names in (
+                ("Series skipped, not in playlist", missing_names),
+                ("Series skipped, uncertain playlist match", doubtful_names),
+            ):
+                if skipped_names:
+                    more = len(skipped_names) - 15
+                    _append_log(
+                        status,
+                        f"{label}: {len(skipped_names)} — "
+                        + ", ".join(skipped_names[:15])
+                        + (f" and {more} more" if more > 0 else ""),
+                    )
+            if protected_files:
+                _append_log(
+                    status,
+                    f"Existing files kept for skipped series: {protected_files}",
+                )
+            try:
+                _save_series_sync_state(series_sync_state)
+            except OSError as exc:
+                _append_log(status, f"Series sync state not saved: {exc}")
+            if series_aborted:
+                _append_log(
+                    status,
+                    "Series cleanup skipped because the series sync stopped early",
+                )
 
             if tmdb_client is not None:
                 tmdb_client.save_cache()
@@ -2022,7 +2678,10 @@ def run_strm_sync(host: str, user: str, password: str, config: dict | None = Non
                 else:
                     status["cleanup_skipped"] = True
                     _append_log(status, f"Movie cleanup skipped: {reason}")
-            if config.get("sync_series") and series_output:
+            if config.get("sync_series") and series_output and locals().get("series_aborted"):
+                status["cleanup_skipped"] = True
+                _append_log(status, "Series cleanup skipped: series sync stopped early")
+            elif config.get("sync_series") and series_output:
                 allowed, reason = _cleanup_guard_allows(
                     series_output,
                     expected_episode_paths,
@@ -2067,6 +2726,13 @@ def run_strm_sync(host: str, user: str, password: str, config: dict | None = Non
             _save_status(status)
             _refresh_media_libraries(config)
             _append_log(status, "Media library refresh requested")
+
+        scan_paths = list(created_movie_paths) + list(new_episode_strm_paths)
+        if scan_paths:
+            status["phase"] = "refresh"
+            status["progress_text"] = "Requesting Silo folder scans..."
+            _save_status(status)
+            _request_silo_scans_after_sync(scan_paths, status)
 
         # After movie sync (+ optional library refresh): audit new movies and push to JF.
         if created_movie_paths and config.get("audit_new_movies_on_sync", True):

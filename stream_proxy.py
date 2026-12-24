@@ -37,6 +37,13 @@ from core import (
 PROXY_REGISTRY_FILE = os.environ.get(
     "PROXY_REGISTRY_FILE", os.path.join(DATA_DIR, "proxy_registry.json")
 )
+# One small file per key. The sync writes it beside the registry. Playback
+# reads it only when that key is missing from the registry, so existing .strm
+# URLs keep resolving the way they do today.
+PROXY_KEYS_DIR = os.environ.get(
+    "PROXY_KEYS_DIR", os.path.join(DATA_DIR, "proxy_keys")
+)
+_PROXY_KEY_RE = re.compile(r"^[a-f0-9]{8,64}$")
 DEFAULT_PROXY_PORT = 8510
 DEFAULT_BITRATE_BPS = 2_000_000
 _RANGE_RE = re.compile(r"bytes=(\d*)-(\d*)")
@@ -65,7 +72,14 @@ _XTREAM_ABORT = threading.Event()
 _XTREAM_IDLE = threading.Event()
 _XTREAM_IDLE.set()
 _XTREAM_SLOT_COUNTS: dict[str, int] = {}
+# Silo/playback and Lavf reads currently open, by proxy key. A mediasource
+# read of that same key is remux/index for the title being watched.
+_XTREAM_CLIENT_PLAYS: dict[str, int] = {}
+# Passthrough handlers that acquired a slot and have not finished yet.
+_XTREAM_INFLIGHT: dict[str, int] = {}
 XTREAM_SAME_KEY_SLOTS = 2
+# One retry is enough for a single Xtream 404; a longer outage still fails.
+_REMOTE_404_RETRY_SECONDS = 0.4
 # Last N bytes of an MP4 are treated as index/moov, not Skip.
 _INDEX_TAIL_BYTES = 8 * 1024 * 1024
 
@@ -124,16 +138,82 @@ def _passthrough_slot_mode(
     return "primary"
 
 
-def _passthrough_request_origin(user_agent: str, *, is_probe: bool = False) -> str:
+def _ua_is_client_play(user_agent: str) -> bool:
+    """True for the reader that is the viewer's play, not the library scan."""
+    ua = (user_agent or "").lower()
+    if "silo/mediasource" in ua:
+        return False
+    return "silo/playback" in ua or "lavf" in ua
+
+
+def _key_has_client_play(key: str) -> bool:
+    token = str(key or "").strip()
+    if not token:
+        return False
+    with _XTREAM_SLOT_LOCK:
+        return int(_XTREAM_CLIENT_PLAYS.get(token, 0)) > 0
+
+
+def _note_client_play(key: str, delta: int) -> None:
+    token = str(key or "").strip()
+    if not token or not delta:
+        return
+    with _XTREAM_SLOT_LOCK:
+        left = int(_XTREAM_CLIENT_PLAYS.get(token, 0)) + int(delta)
+        if left <= 0:
+            _XTREAM_CLIENT_PLAYS.pop(token, None)
+        else:
+            _XTREAM_CLIENT_PLAYS[token] = left
+
+
+def _note_inflight(key: str, delta: int) -> None:
+    token = str(key or "").strip()
+    if not token or not delta:
+        return
+    with _XTREAM_SLOT_LOCK:
+        left = int(_XTREAM_INFLIGHT.get(token, 0)) + int(delta)
+        if left <= 0:
+            _XTREAM_INFLIGHT.pop(token, None)
+        else:
+            _XTREAM_INFLIGHT[token] = left
+
+
+def _release_slot_if_idle(key: str) -> None:
+    """Drop a holder that has no passthrough request left.
+
+    Seek storms can leave the slot count above zero after the last GET ends.
+    The next library scan then sees xtream busy until the proxy restarts.
+    """
+    token = str(key or "").strip()
+    if not token:
+        return
+    global _XTREAM_HOLDER, _XTREAM_HOLDER_ORIGIN
+    with _XTREAM_SLOT_LOCK:
+        if _XTREAM_HOLDER != token:
+            return
+        if int(_XTREAM_INFLIGHT.get(token, 0)) > 0:
+            return
+        _XTREAM_HOLDER = None
+        _XTREAM_HOLDER_ORIGIN = None
+        _XTREAM_SLOT_COUNTS.clear()
+        _XTREAM_LIVE_GENS.clear()
+        _XTREAM_ABORT.clear()
+        _XTREAM_IDLE.set()
+
+
+def _passthrough_request_origin(
+    user_agent: str, *, is_probe: bool = False, key: str = ""
+) -> str:
     """Classify the reader.
 
-    Silo library ffprobe uses ``Silo/mediasource`` for short probes (scan).
-    The same UA is also used for remux input and embedded-subtitle extract —
-    those long reads must count as play, or they are starved by the scan
-    policy and kicked when Lavf opens the ``.strm``.
+    Silo library scan and ffprobe use ``Silo/mediasource``. Direct play uses
+    ``Silo/playback``. Remux uses mediasource too, but only while that same
+    title already has a Silo/playback or Lavf read open.
     """
     if "silo/mediasource" in (user_agent or "").lower():
-        return "scan" if is_probe else "play"
+        if key and _key_has_client_play(key):
+            return "play"
+        return "scan"
     return "play"
 
 
@@ -145,6 +225,7 @@ def _xtream_take_slot(token: str, origin: str = "play") -> int:
     _XTREAM_HOLDER = token
     _XTREAM_HOLDER_ORIGIN = "scan" if origin == "scan" else "play"
     _XTREAM_SLOT_COUNTS[token] = _XTREAM_SLOT_COUNTS.get(token, 0) + 1
+    _XTREAM_INFLIGHT[token] = _XTREAM_INFLIGHT.get(token, 0) + 1
     _XTREAM_ABORT.clear()
     _XTREAM_IDLE.clear()
     return gen
@@ -191,8 +272,10 @@ def xtream_passthrough_acquire(
                 # Probe/index must not kick the title that is playing.
                 if slot_mode == "share":
                     return holder, 0
-                # Another viewer's play waits. Only a scan may be kicked,
-                # and that case was handled above.
+                # A library scan waits for the scan already reading.
+                if request_origin == "scan":
+                    return holder, 0
+                # Another viewer's play is denied until that play ends.
                 if request_origin == "play" and holder_origin == "play":
                     return holder, 0
                 _XTREAM_ABORT.set()
@@ -251,21 +334,34 @@ def xtream_passthrough_end(key: str, gen: int | None = None) -> None:
     with _XTREAM_SLOT_LOCK:
         if _XTREAM_HOLDER != token:
             return
+        stale = False
         if gen is not None:
             gid = int(gen)
-            if gid not in _XTREAM_LIVE_GENS:
-                return
-            _XTREAM_LIVE_GENS.discard(gid)
-        left = int(_XTREAM_SLOT_COUNTS.get(token, 1)) - 1
-        if left <= 0:
+            if gid in _XTREAM_LIVE_GENS:
+                _XTREAM_LIVE_GENS.discard(gid)
+            else:
+                # A seek already replaced this generation. Still drop the
+                # in-flight count so the last finished GET releases the slot.
+                stale = True
+        inflight = int(_XTREAM_INFLIGHT.get(token, 0)) - 1
+        if inflight <= 0:
+            _XTREAM_INFLIGHT.pop(token, None)
+        else:
+            _XTREAM_INFLIGHT[token] = inflight
+        if not stale:
+            left = int(_XTREAM_SLOT_COUNTS.get(token, 1)) - 1
+            if left > 0:
+                _XTREAM_SLOT_COUNTS[token] = left
+            else:
+                inflight = 0
+        if inflight <= 0:
             _XTREAM_HOLDER = None
             _XTREAM_HOLDER_ORIGIN = None
             _XTREAM_SLOT_COUNTS.clear()
             _XTREAM_LIVE_GENS.clear()
+            _XTREAM_INFLIGHT.pop(token, None)
             _XTREAM_ABORT.clear()
             _XTREAM_IDLE.set()
-        else:
-            _XTREAM_SLOT_COUNTS[token] = left
 
 
 def xtream_passthrough_reset() -> None:
@@ -277,6 +373,8 @@ def xtream_passthrough_reset() -> None:
         _XTREAM_NEXT_GEN = 0
         _XTREAM_LIVE_GENS.clear()
         _XTREAM_SLOT_COUNTS.clear()
+        _XTREAM_CLIENT_PLAYS.clear()
+        _XTREAM_INFLIGHT.clear()
         _XTREAM_ABORT.clear()
         _XTREAM_IDLE.set()
 
@@ -557,6 +655,90 @@ def _registry_entry_unchanged(prev: dict | None, entry: dict, keys: tuple[str, .
         return False
     return all(prev.get(k) == entry.get(k) for k in keys)
 
+
+def _proxy_key_path(kind: str, key: str) -> str | None:
+    if kind not in ("movie", "episode"):
+        return None
+    if not _PROXY_KEY_RE.fullmatch(str(key or "")):
+        return None
+    return os.path.join(PROXY_KEYS_DIR, kind, f"{key}.json")
+
+
+def _write_proxy_key_file(entry: dict, *, only_if_missing: bool = False) -> None:
+    """Store one registry entry as its own file. Atomic replace, no partial JSON."""
+    if not isinstance(entry, dict):
+        return
+    path = _proxy_key_path(str(entry.get("kind") or ""), str(entry.get("key") or ""))
+    if not path:
+        return
+    if only_if_missing and os.path.isfile(path):
+        return
+    directory = os.path.dirname(path)
+    os.makedirs(directory, exist_ok=True)
+    tmp = f"{path}.{os.getpid()}.tmp"
+    try:
+        with open(tmp, "w", encoding="utf-8") as handle:
+            json.dump(entry, handle, ensure_ascii=False, separators=(",", ":"))
+        os.replace(tmp, path)
+    except OSError:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+
+
+def _read_proxy_key_file(kind: str, key: str) -> dict | None:
+    path = _proxy_key_path(kind, key)
+    if not path or not os.path.isfile(path):
+        return None
+    data = load_json_file(path, {})
+    if not isinstance(data, dict) or str(data.get("key") or "") != key:
+        return None
+    if str(data.get("kind") or kind) != kind:
+        return None
+    return dict(data)
+
+
+def _registry_or_key_file(kind: str, key: str) -> dict | None:
+    """Per-key file first. The registry remains the miss path for older titles."""
+    entry = _read_proxy_key_file(kind, key)
+    if entry is not None:
+        return entry
+    bucket = "movies" if kind == "movie" else "episodes"
+    with _REGISTRY_LOCK:
+        data = _load_registry()
+        found = data[bucket].get(key)
+        return dict(found) if isinstance(found, dict) else None
+
+
+def backfill_proxy_key_files(*, kinds: tuple[str, ...] = ("movie", "episode")) -> dict:
+    """Write one key file for each registry entry that does not already have one."""
+    written = {"movie": 0, "episode": 0, "skipped": 0}
+    with _REGISTRY_LOCK:
+        data = _load_registry()
+        snapshots = {
+            "movie": [dict(e) for e in data["movies"].values() if isinstance(e, dict)],
+            "episode": [dict(e) for e in data["episodes"].values() if isinstance(e, dict)],
+        }
+    for kind in kinds:
+        if kind not in snapshots:
+            continue
+        for entry in snapshots[kind]:
+            key = str(entry.get("key") or "")
+            path = _proxy_key_path(kind, key)
+            if not path:
+                written["skipped"] += 1
+                continue
+            if os.path.isfile(path):
+                written["skipped"] += 1
+                continue
+            entry = dict(entry)
+            entry["key"] = key
+            entry["kind"] = kind
+            _write_proxy_key_file(entry)
+            written[kind] += 1
+    return written
+
 def register_movie_proxy(
     *,
     folder_name: str,
@@ -589,6 +771,8 @@ def register_movie_proxy(
         "ext": str(ext or "mkv").lstrip("."),
         "updated_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
     }
+    key_file_entry: dict | None = None
+    key_file_only_if_missing = False
     with _REGISTRY_LOCK:
         global _REGISTRY_DIRTY
         data = _load_registry()
@@ -598,13 +782,18 @@ def register_movie_proxy(
             entry,
             ("remote_url", "local_path", "strm_path", "ext"),
         ):
-            return key
-        entry["updated_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
-        data["movies"][key] = entry
-        _REGISTRY_DIRTY += 1
-        if save and _REGISTRY_DIRTY >= _REGISTRY_FLUSH_EVERY:
-            _save_registry(data)
-    if write_sidecar:
+            key_file_entry = prev if isinstance(prev, dict) else entry
+            key_file_only_if_missing = True
+        else:
+            entry["updated_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+            data["movies"][key] = entry
+            _REGISTRY_DIRTY += 1
+            if save and _REGISTRY_DIRTY >= _REGISTRY_FLUSH_EVERY:
+                _save_registry(data)
+            key_file_entry = entry
+    if key_file_entry:
+        _write_proxy_key_file(key_file_entry, only_if_missing=key_file_only_if_missing)
+    if write_sidecar and not key_file_only_if_missing:
         write_movie_strm_url_sidecar(local_path, remote_url, strm_path=strm_path or None)
     return key
 
@@ -614,6 +803,7 @@ def register_movies_batch(entries: list[dict]) -> int:
     if not entries:
         return 0
     now = time.strftime("%Y-%m-%dT%H:%M:%S")
+    stored: list[dict] = []
     with _REGISTRY_LOCK:
         data = _load_registry()
         for raw in entries:
@@ -624,7 +814,7 @@ def register_movies_batch(entries: list[dict]) -> int:
                 continue
             key = movie_proxy_key(folder_name)
             strm_path = str(raw.get("strm_path") or "")
-            data["movies"][key] = {
+            entry = {
                 "key": key,
                 "kind": "movie",
                 "folder": folder_name,
@@ -635,15 +825,16 @@ def register_movies_batch(entries: list[dict]) -> int:
                 "ext": str(raw.get("ext") or "mkv").lstrip("."),
                 "updated_at": now,
             }
+            data["movies"][key] = entry
+            stored.append(entry)
         _save_registry(data)
+    for entry in stored:
+        _write_proxy_key_file(entry)
     return len(entries)
 
 
 def get_movie_proxy_entry(key: str) -> dict | None:
-    with _REGISTRY_LOCK:
-        data = _load_registry()
-        entry = data["movies"].get(key)
-        return dict(entry) if isinstance(entry, dict) else None
+    return _registry_or_key_file("movie", key)
 
 
 def update_episode_proxy_local_path(
@@ -667,6 +858,7 @@ def update_episode_proxy_local_path(
         data["episodes"][key] = entry
         _REGISTRY_DIRTY += 1
         _save_registry(data)
+    _write_proxy_key_file(entry)
     return True
 
 
@@ -727,6 +919,8 @@ def register_episode_proxy(
         "ext": str(ext or "mkv").lstrip("."),
         "updated_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
     }
+    key_file_entry: dict | None = None
+    key_file_only_if_missing = False
     with _REGISTRY_LOCK:
         global _REGISTRY_DIRTY
         data = _load_registry()
@@ -736,11 +930,16 @@ def register_episode_proxy(
             entry,
             ("remote_url", "local_path", "strm_path", "ext", "season", "episode", "series_folder"),
         ):
-            return key
-        data["episodes"][key] = entry
-        _REGISTRY_DIRTY += 1
-        if save and _REGISTRY_DIRTY >= _REGISTRY_FLUSH_EVERY:
-            _save_registry(data)
+            key_file_entry = prev if isinstance(prev, dict) else entry
+            key_file_only_if_missing = True
+        else:
+            data["episodes"][key] = entry
+            _REGISTRY_DIRTY += 1
+            if save and _REGISTRY_DIRTY >= _REGISTRY_FLUSH_EVERY:
+                _save_registry(data)
+            key_file_entry = entry
+    if key_file_entry:
+        _write_proxy_key_file(key_file_entry, only_if_missing=key_file_only_if_missing)
     return key
 
 
@@ -749,6 +948,7 @@ def register_episodes_batch(entries: list[dict]) -> int:
     if not entries:
         return 0
     now = time.strftime("%Y-%m-%dT%H:%M:%S")
+    stored: list[dict] = []
     with _REGISTRY_LOCK:
         data = _load_registry()
         for raw in entries:
@@ -766,7 +966,7 @@ def register_episodes_batch(entries: list[dict]) -> int:
                 continue
             key = episode_proxy_key(series_folder, season_i, episode_i)
             strm_path = str(raw.get("strm_path") or "")
-            data["episodes"][key] = {
+            entry = {
                 "key": key,
                 "kind": "episode",
                 "series_folder": series_folder,
@@ -779,15 +979,16 @@ def register_episodes_batch(entries: list[dict]) -> int:
                 "ext": str(raw.get("ext") or "mkv").lstrip("."),
                 "updated_at": now,
             }
+            data["episodes"][key] = entry
+            stored.append(entry)
         _save_registry(data)
+    for entry in stored:
+        _write_proxy_key_file(entry)
     return len(entries)
 
 
 def get_episode_proxy_entry(key: str) -> dict | None:
-    with _REGISTRY_LOCK:
-        data = _load_registry()
-        entry = data["episodes"].get(key)
-        return dict(entry) if isinstance(entry, dict) else None
+    return _registry_or_key_file("episode", key)
 
 
 def get_proxy_entry(key: str) -> dict | None:
@@ -1096,6 +1297,33 @@ def _passthrough_is_probe(
     return False
 
 
+def _fetch_remote_stream(url: str, headers: dict) -> tuple[object | None, str]:
+    """Open the Xtream URL. Retry once when the panel answers 404.
+
+    A single 404 has recovered on the next open. The first response is closed
+    before the retry so the provider connection is free.
+    """
+    last_error = ""
+    for attempt in range(2):
+        try:
+            resp = requests.get(
+                url,
+                headers=headers,
+                stream=True,
+                timeout=(15, 120),
+                allow_redirects=True,
+            )
+        except Exception as exc:  # noqa: BLE001
+            return None, f"remote fetch failed: {exc}"
+        if int(resp.status_code) != 404 or attempt == 1:
+            return resp, ""
+        last_error = "remote status 404"
+        resp.close()
+        print("[stream_proxy] remote status 404, retrying once", flush=True)
+        time.sleep(_REMOTE_404_RETRY_SECONDS)
+    return None, last_error or "remote status 404"
+
+
 def _needs_remote_passthrough(ext: str, job: "ProxyJob") -> bool:
     """Incomplete MP4/MOV often lacks moov until the end — unplayable from a growing file."""
     if (ext or "").lower().lstrip(".") not in ("mp4", "m4v", "mov"):
@@ -1150,7 +1378,12 @@ class ProxyHandler(BaseHTTPRequestHandler):
             is_probe=is_probe,
             head_only=head_only,
         )
-        request_origin = _passthrough_request_origin(ua, is_probe=is_probe or head_only)
+        client_play = _ua_is_client_play(ua)
+        if client_play:
+            _note_client_play(job.key, 1)
+        request_origin = _passthrough_request_origin(
+            ua, is_probe=is_probe or head_only, key=job.key
+        )
         print(
             f"[stream_proxy] begin {'HEAD' if head_only else 'GET'} "
             f"key={job.key[:12]} probe={int(is_probe)} mode={slot_mode_preview} "
@@ -1164,6 +1397,8 @@ class ProxyHandler(BaseHTTPRequestHandler):
                 flush=True,
             )
             self._send_range_not_satisfiable(int(job.total_size or 0))
+            if client_play:
+                _note_client_play(job.key, -1)
             return
         slot_mode = _passthrough_slot_mode(
             start,
@@ -1181,6 +1416,8 @@ class ProxyHandler(BaseHTTPRequestHandler):
                 flush=True,
             )
             self.send_error(503, "xtream busy")
+            if client_play:
+                _note_client_play(job.key, -1)
             return
         try:
             self._passthrough_remote_unlocked(
@@ -1194,6 +1431,9 @@ class ProxyHandler(BaseHTTPRequestHandler):
             )
         finally:
             xtream_passthrough_end(job.key, gen)
+            _release_slot_if_idle(job.key)
+            if client_play:
+                _note_client_play(job.key, -1)
 
     def _passthrough_remote_unlocked(
         self,
@@ -1219,16 +1459,9 @@ class ProxyHandler(BaseHTTPRequestHandler):
                 headers["Range"] = f"bytes={start}-{end}"
             else:
                 headers["Range"] = f"bytes={start}-"
-        try:
-            resp = requests.get(
-                job.remote_url,
-                headers=headers,
-                stream=True,
-                timeout=(15, 120),
-                allow_redirects=True,
-            )
-        except Exception as exc:  # noqa: BLE001
-            self.send_error(502, f"remote fetch failed: {exc}"[:200])
+        resp, fetch_error = _fetch_remote_stream(job.remote_url, headers)
+        if fetch_error:
+            self.send_error(502, fetch_error[:200])
             return
         try:
             if resp.status_code == 416:

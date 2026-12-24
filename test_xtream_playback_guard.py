@@ -106,17 +106,83 @@ class XtreamPassthroughSlotTest(unittest.TestCase):
         xtream_passthrough_end("ep-a")
         xtream_passthrough_end("ep-a")
 
-    def test_mediasource_long_read_counts_as_play(self):
-        from stream_proxy import _passthrough_request_origin
+    def test_mediasource_long_read_is_scan_without_active_play(self):
+        from stream_proxy import _note_client_play, _passthrough_request_origin
 
         self.assertEqual(
-            _passthrough_request_origin("Silo/mediasource", is_probe=True), "scan"
+            _passthrough_request_origin("Silo/mediasource", is_probe=True, key="ep-a"),
+            "scan",
         )
         self.assertEqual(
-            _passthrough_request_origin("Silo/mediasource", is_probe=False), "play"
+            _passthrough_request_origin("Silo/mediasource", is_probe=False, key="ep-a"),
+            "scan",
         )
         self.assertEqual(_passthrough_request_origin("Silo/playback"), "play")
         self.assertEqual(_passthrough_request_origin("Lavf/60.0"), "play")
+        _note_client_play("ep-a", 1)
+        self.assertEqual(
+            _passthrough_request_origin("Silo/mediasource", is_probe=False, key="ep-a"),
+            "play",
+        )
+        self.assertEqual(
+            _passthrough_request_origin("Silo/mediasource", is_probe=False, key="ep-b"),
+            "scan",
+        )
+        _note_client_play("ep-a", -1)
+
+    def test_play_preempts_mediasource_scan(self):
+        import threading
+        import time
+
+        from stream_proxy import (
+            xtream_passthrough_aborted,
+            xtream_passthrough_acquire,
+            xtream_passthrough_end,
+        )
+
+        blocker, gen = xtream_passthrough_acquire(
+            "ep-scan", mode="primary", origin="scan"
+        )
+        self.assertIsNone(blocker)
+        released = threading.Event()
+
+        def holder() -> None:
+            while not xtream_passthrough_aborted(gen):
+                time.sleep(0.01)
+            xtream_passthrough_end("ep-scan", gen)
+            released.set()
+
+        threading.Thread(target=holder, daemon=True).start()
+        blocker2, gen2 = xtream_passthrough_acquire(
+            "movie", mode="primary", origin="play"
+        )
+        self.assertIsNone(blocker2)
+        self.assertTrue(released.wait(2.0))
+        xtream_passthrough_end("movie", gen2)
+
+    def test_seek_storm_releases_slot(self):
+        import stream_proxy as sp
+        from stream_proxy import xtream_passthrough_acquire, xtream_passthrough_end
+
+        _blocker, gen = xtream_passthrough_acquire("movie", mode="primary", origin="play")
+        # The first read is replaced by seeks, then every GET finishes.
+        stale = [gen]
+        for _ in range(4):
+            # Force the same replacement a late seek uses after the wait.
+            with sp._XTREAM_SLOT_LOCK:
+                sp._XTREAM_LIVE_GENS.clear()
+                sp._XTREAM_SLOT_COUNTS.clear()
+                gen = sp._xtream_take_slot("movie", "play")
+            stale.append(gen)
+        for old in stale:
+            xtream_passthrough_end("movie", old)
+        self.assertIsNone(sp._XTREAM_HOLDER)
+        self.assertEqual(sp._XTREAM_INFLIGHT, {})
+        blocker, gen2 = xtream_passthrough_acquire(
+            "ep-next", mode="primary", origin="scan"
+        )
+        self.assertIsNone(blocker)
+        xtream_passthrough_end("ep-next", gen2)
 
     def test_same_episode_seek_preempts(self):
         import threading
@@ -154,6 +220,52 @@ class XtreamPassthroughSlotTest(unittest.TestCase):
         xtream_passthrough_end("night-manager")
         self.assertIsNone(xtream_passthrough_begin("rick-morty"))
         xtream_passthrough_end("rick-morty")
+
+
+class Remote404RetryTest(unittest.TestCase):
+    def test_404_then_206_is_returned(self):
+        from stream_proxy import _fetch_remote_stream
+
+        class FakeResp:
+            def __init__(self, status):
+                self.status_code = status
+                self.closed = False
+
+            def close(self):
+                self.closed = True
+
+        calls = []
+
+        def fake_get(url, headers=None, stream=False, timeout=None, allow_redirects=False):
+            calls.append(url)
+            if len(calls) == 1:
+                return FakeResp(404)
+            return FakeResp(206)
+
+        with mock.patch("stream_proxy.requests.get", side_effect=fake_get), mock.patch(
+            "stream_proxy.time.sleep"
+        ):
+            resp, err = _fetch_remote_stream("http://panel/movie.mp4", {})
+        self.assertEqual(err, "")
+        self.assertEqual(resp.status_code, 206)
+        self.assertEqual(len(calls), 2)
+
+    def test_second_404_stays_failed(self):
+        from stream_proxy import _fetch_remote_stream
+
+        class FakeResp:
+            def __init__(self, status):
+                self.status_code = status
+
+            def close(self):
+                pass
+
+        with mock.patch(
+            "stream_proxy.requests.get", return_value=FakeResp(404)
+        ), mock.patch("stream_proxy.time.sleep"):
+            resp, err = _fetch_remote_stream("http://panel/movie.mp4", {})
+        self.assertEqual(err, "")
+        self.assertEqual(resp.status_code, 404)
 
 
 class PassthroughProbeDetectTest(unittest.TestCase):

@@ -25,6 +25,8 @@ from core import (
 
 MIN_VIDEO_BYTES = 5 * 1024 * 1024
 SETTLE_SECONDS = 30
+# Silo rate-limits scan requests: past this many folders, scan the library once.
+MAX_FOLDER_SCANS = 50
 _SAMPLE_RE = re.compile(
     r"(?:^|[\s._\-\[(])sample(?:[\s._\-\])]|$)", re.IGNORECASE
 )
@@ -167,6 +169,18 @@ def silo_scan_path(kind: str, relative: str, libraries: list[dict]) -> str | Non
     return None
 
 
+def _silo_library_id(target: str, libraries: list[dict]) -> str:
+    """Id of the enabled Silo library whose first path holds this folder."""
+    for lib in libraries:
+        if not isinstance(lib, dict) or lib.get("enabled") is False:
+            continue
+        paths = lib.get("paths") or lib.get("Paths") or []
+        root = str(paths[0]).replace("\\", "/").rstrip("/") if paths else ""
+        if root and target.startswith(root + "/"):
+            return str(lib.get("id") or lib.get("Id") or "")
+    return ""
+
+
 def discover_library_videos(watermark: float) -> list[str]:
     """Videos under movie folders or season folders touched since watermark.
 
@@ -235,16 +249,26 @@ def _silo_client():
     return SiloClient(url, api_key)
 
 
-def request_silo_rescan(paths: list[str]) -> None:
-    """Ask Silo to rescan each local or .strm folder that changed."""
+def _is_rate_limited(exc: Exception) -> bool:
+    return getattr(getattr(exc, "response", None), "status_code", None) == 429
+
+
+def request_silo_rescan(paths: list[str]) -> dict:
+    """Ask Silo to rescan the local or .strm folders that changed.
+
+    A few folders are scanned one by one. Many folders, or folders Silo keeps
+    refusing with 429, are covered by one scan of the library that holds them.
+    """
+    result = {"folders": 0, "libraries": 0, "failed": 0}
     client = _silo_client()
     if client is None:
-        return
+        return result
     try:
         libraries = client.list_libraries()
     except Exception as exc:
         print(f"[library_strm] Silo: elenco librerie non letto ({exc})", flush=True)
-        return
+        result["failed"] = len(paths)
+        return result
     targets: list[str] = []
     for path in paths:
         parsed = relative_library_dir(path)
@@ -253,12 +277,46 @@ def request_silo_rescan(paths: list[str]) -> None:
         target = silo_scan_path(parsed[0], parsed[1], libraries)
         if target and target not in targets:
             targets.append(target)
+    by_library: dict[str, list[str]] = {}
     for target in targets:
+        by_library.setdefault(_silo_library_id(target, libraries), []).append(target)
+    for library_id, folders in by_library.items():
+        whole_library = bool(library_id) and len(folders) > MAX_FOLDER_SCANS
+        remaining = len(folders)
+        if not whole_library:
+            for target in folders:
+                try:
+                    client.request_scan(target)
+                    print(f"[library_strm] Silo: scansione {target}", flush=True)
+                    result["folders"] += 1
+                except Exception as exc:
+                    if library_id and _is_rate_limited(exc):
+                        whole_library = True
+                        break
+                    print(
+                        f"[library_strm] Silo: scansione non avviata ({target}): {exc}",
+                        flush=True,
+                    )
+                    result["failed"] += 1
+                remaining -= 1
+        if not whole_library:
+            continue
         try:
-            client.request_scan(target)
-            print(f"[library_strm] Silo: scansione {target}", flush=True)
+            client.request_library_scan(library_id)
+            print(
+                f"[library_strm] Silo: scansione della libreria {library_id} "
+                f"({remaining} cartelle cambiate)",
+                flush=True,
+            )
+            result["libraries"] += 1
         except Exception as exc:
-            print(f"[library_strm] Silo: scansione non avviata ({target}): {exc}", flush=True)
+            print(
+                f"[library_strm] Silo: scansione della libreria {library_id} "
+                f"non avviata: {exc}",
+                flush=True,
+            )
+            result["failed"] += remaining
+    return result
 
 
 def cleanup_superseded_strm(local_path: str) -> list[str]:
