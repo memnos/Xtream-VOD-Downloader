@@ -7,6 +7,7 @@ Emby session so the existing watcher can treat Silo as a third server.
 from __future__ import annotations
 
 import threading
+import time
 import uuid
 from urllib.parse import quote
 
@@ -105,21 +106,34 @@ class SiloClient:
         params: dict | None = None,
         json_body: dict | None = None,
         include_profile: bool = True,
+        retry_rate_limit: bool = False,
     ) -> object:
+        # A 429 is refused before it runs, so a POST that opts in can be repeated.
+        may_retry = retry_rate_limit or method.upper() == "GET"
         headers = self._headers() if include_profile else {
             "Authorization": f"Bearer {self.api_key}",
             "Accept": "application/json",
             "X-Silo-Client": "XtreamDownloader",
             "X-Silo-Client-Version": "1.0.0",
         }
-        response = requests.request(
-            method,
-            self._url(path),
-            headers=headers,
-            params=params,
-            json=json_body,
-            timeout=20,
-        )
+        response = None
+        for attempt in range(4):
+            response = requests.request(
+                method,
+                self._url(path),
+                headers=headers,
+                params=params,
+                json=json_body,
+                timeout=20,
+            )
+            if response.status_code != 429 or not may_retry or attempt == 3:
+                break
+            retry_after = response.headers.get("Retry-After") or "1"
+            try:
+                delay = min(5.0, max(0.4, float(retry_after)))
+            except ValueError:
+                delay = 1.0
+            time.sleep(delay)
         if response.status_code == 409 and method.upper() == "POST":
             latest = response.headers.get("X-Silo-Latest-Sequence") or ""
             raise requests.HTTPError(
@@ -470,6 +484,162 @@ class SiloClient:
                 found.append({"Id": content_id, "Name": title})
         return found[:page_limit]
 
+    def list_catalog_series(self) -> list[dict]:
+        """Every series card, with the profile watched count when Silo sends it."""
+        rows = self._collect(
+            f"{_API}/catalog",
+            {"type": "series"},
+            max_pages=40,
+            default_limit=200,
+        )
+        found: list[dict] = []
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            if str(row.get("type") or "") not in {"series", ""}:
+                continue
+            content_id = str(row.get("content_id") or "").strip()
+            title = str(row.get("title") or row.get("name") or "").strip()
+            if not content_id or not title:
+                continue
+            state = row.get("user_state") if isinstance(row.get("user_state"), dict) else {}
+            watched = state.get("watched_count")
+            try:
+                watched_count = int(watched) if watched is not None else 0
+            except (TypeError, ValueError):
+                watched_count = 0
+            found.append(
+                {
+                    "content_id": content_id,
+                    "title": title,
+                    "year": row.get("year") or "",
+                    "watched_count": watched_count,
+                    "not_interested": bool(state.get("not_interested")),
+                }
+            )
+        return found
+
+    def list_series_last_watched(self, since_iso: str) -> dict[str, str]:
+        """Latest watch time of each series seen at or after ``since_iso``.
+
+        History cards are series, newest first. Paging stops at the first watch
+        older than the cutoff.
+        """
+        from datetime import datetime
+
+        def _parse(value: str):
+            text = str(value or "").strip()
+            if not text:
+                return None
+            try:
+                return datetime.fromisoformat(text.replace("Z", "+00:00"))
+            except ValueError:
+                return None
+
+        cutoff = _parse(since_iso)
+        found: dict[str, str] = {}
+        cursor = ""
+        for _ in range(40):
+            params = {"limit": 100}
+            if cursor:
+                params["cursor"] = cursor
+            data = self._get(f"{_API}/history", params)
+            items = _as_items(data)
+            reached_cutoff = False
+            for row in items:
+                if not isinstance(row, dict):
+                    continue
+                watch = row.get("watch") if isinstance(row.get("watch"), dict) else {}
+                watched_at = str(watch.get("watched_at") or "").strip()
+                watched_when = _parse(watched_at)
+                if watched_when is None:
+                    continue
+                if cutoff is not None and watched_when < cutoff:
+                    reached_cutoff = True
+                    break
+                if str(row.get("type") or "") != "series":
+                    continue
+                content_id = str(row.get("content_id") or "").strip()
+                if content_id and content_id not in found:
+                    found[content_id] = watched_at
+            page = data.get("page") if isinstance(data, dict) else None
+            cursor = str((page or {}).get("next_cursor") or "")
+            if reached_cutoff or not isinstance(page, dict) or not page.get("has_more") or not cursor:
+                break
+        return found
+
+    def list_not_interested_series(self) -> list[dict]:
+        """Series the profile marked Non mi interessa."""
+        rows = self._collect(
+            f"{_API}/not-interested",
+            max_pages=10,
+            default_limit=50,
+        )
+        found: list[dict] = []
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            if str(row.get("type") or "") not in {"series", ""}:
+                continue
+            content_id = str(row.get("content_id") or row.get("item_id") or "").strip()
+            title = str(row.get("title") or "").strip()
+            if content_id or title:
+                found.append({"content_id": content_id, "title": title})
+        return found
+
+    def last_played_episode(self, series_id: str) -> tuple[int, int] | None:
+        """Highest season/episode the profile has marked played, or None."""
+        series_id = str(series_id or "").strip()
+        if not series_id:
+            return None
+        seasons = self._collect(
+            f"{_API}/catalog/series/{self._quote_id(series_id)}/seasons",
+            default_limit=None,
+        )
+        watched_seasons: list[int] = []
+        for season in seasons:
+            if not isinstance(season, dict):
+                continue
+            try:
+                number = int(season.get("season_number"))
+            except (TypeError, ValueError):
+                continue
+            user_data = season.get("user_data")
+            if not isinstance(user_data, dict) or "watched_count" not in user_data:
+                watched_seasons.append(number)
+                continue
+            try:
+                watched = int(user_data.get("watched_count") or 0)
+            except (TypeError, ValueError):
+                watched = 0
+            if watched > 0:
+                watched_seasons.append(number)
+        best: tuple[int, int] | None = None
+        for number in sorted(set(watched_seasons), reverse=True):
+            rows = self._collect(
+                f"{_API}/catalog/series/{self._quote_id(series_id)}/seasons/{number}/episodes",
+                default_limit=None,
+            )
+            season_best: tuple[int, int] | None = None
+            for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                user_data = row.get("user_data") or {}
+                if not isinstance(user_data, dict) or not user_data.get("played"):
+                    continue
+                try:
+                    episode = int(row.get("episode_number"))
+                    season_number = int(row.get("season_number") or number)
+                except (TypeError, ValueError):
+                    continue
+                key = (season_number, episode)
+                if season_best is None or key > season_best:
+                    season_best = key
+            if season_best is not None:
+                best = season_best
+                break
+        return best
+
     def get_series_name(self, user_id: str, series_id: str) -> str:
         del user_id
         item = self.get_item("", series_id, "Name")
@@ -612,6 +782,21 @@ class SiloClient:
             params=None,
             json_body={"path": target},
             include_profile=False,
+            retry_rate_limit=True,
+        )
+
+    def request_library_scan(self, library_id: str) -> None:
+        """Ask Silo to scan a whole library with a single request."""
+        target = str(library_id or "").strip()
+        if not target:
+            raise ValueError("library_id is required")
+        self._request(
+            "POST",
+            f"{_API}/scan",
+            params=None,
+            json_body={"library_id": target},
+            include_profile=False,
+            retry_rate_limit=True,
         )
 
     def find_item_by_path(self, path: str) -> dict | None:
