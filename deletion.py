@@ -28,6 +28,7 @@ from core import (
     load_strm_sync_config,
     normalize_episodes_map,
     notify_media_servers_after_local_download,
+    request_silo_rescan_after_local_delete,
     prepare_output_dir,
     resolve_series_folder_name,
     sanitize_filename,
@@ -851,7 +852,7 @@ def delete_series_downloads_and_restore_strm(
     series_name: str,
     notify: bool = True,
 ) -> dict:
-    """Delete local downloads, recreate STRMs for those episodes, align NFOs, notify JF/Emby.
+    """Delete local downloads, recreate STRMs for those episodes, align NFOs, notify JF/Emby/Silo.
 
     Subtitle sidecars (.srt/.ass/…) are preserved and renamed next to the restored .strm.
     """
@@ -873,9 +874,8 @@ def delete_series_downloads_and_restore_strm(
     notify_notes: list[str] = []
     if notify and (deleted or restore.get("created") or restore.get("updated")):
         notify_path = ""
-        created = list(restore.get("created") or []) + list(restore.get("updated") or [])
-        if created:
-            notify_path = created[0]
+        if strm_paths:
+            notify_path = strm_paths[0]
         elif deleted:
             notify_path = os.path.join(
                 SERIES_DOWNLOAD_PATHS[0], folder_hint or sanitize_filename(series_name)
@@ -887,6 +887,7 @@ def delete_series_downloads_and_restore_strm(
             )
         except Exception as exc:  # noqa: BLE001
             notify_notes = [f"notify_error:{exc}"]
+        notify_notes += request_silo_rescan_after_local_delete(strm_paths, deleted)
 
     return {
         "deleted": deleted,

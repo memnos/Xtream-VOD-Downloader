@@ -238,6 +238,89 @@ class LibraryStrmWatchTest(unittest.TestCase):
         )
         self.assertEqual(result["notify"], ["silo:ok scans=1"])
 
+    def _delete_season(self, client, *, restored=True):
+        import deletion
+
+        client.list_libraries.return_value = [
+            {"id": "2", "type": "series", "enabled": True, "paths": ["/mnt/union/Tv"]}
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            tv, strm_root = os.path.join(tmp, "tv"), os.path.join(tmp, "strm")
+            show = "Teheran (2020) [tmdbid-1]"
+            season = os.path.join(tv, show, "Season 03")
+            strm_season = os.path.join(strm_root, show, "Season 03")
+            os.makedirs(season)
+            os.makedirs(strm_season if restored else os.path.dirname(strm_season))
+            for number in (1, 2):
+                name = f"Teheran - S03E0{number} [LOCAL].mp4"
+                with open(os.path.join(season, name), "wb") as handle:
+                    handle.write(b"x")
+            targets = [
+                os.path.join(strm_season, f"Teheran - S03E0{n}.strm") for n in (1, 2)
+            ]
+            with patch.object(core, "DOWNLOAD_TV_PATH", tv), patch.object(
+                core, "STRM_OUTPUT_SERIES_PATH", strm_root
+            ), patch.object(deletion, "SERIES_DOWNLOAD_ROOTS", (tv,)), patch.object(
+                deletion, "SERIES_DOWNLOAD_PATHS", (tv,)
+            ), patch.object(
+                deletion,
+                "restore_strm_for_episodes",
+                return_value={"targets": targets if restored else []},
+            ), patch.object(
+                deletion, "notify_media_servers_after_local_download", return_value=[]
+            ), patch.object(library_strm_watch, "_silo_client", return_value=client):
+                result = deletion.delete_series_downloads_and_restore_strm(
+                    [season], series_name="Teheran"
+                )
+            self.assertFalse(os.path.isdir(season))
+        return result
+
+    def test_deleted_season_asks_silo_to_scan_it_once(self):
+        client = MagicMock()
+        result = self._delete_season(client)
+        client.request_scan.assert_called_once_with(
+            "/mnt/union/Tv/Teheran (2020) [tmdbid-1]/Season 03"
+        )
+        self.assertEqual(result["notify"], ["silo:ok scans=1"])
+
+    def test_deleted_season_without_strm_scans_the_series_folder(self):
+        client = MagicMock()
+        self._delete_season(client, restored=False)
+        client.request_scan.assert_called_once_with(
+            "/mnt/union/Tv/Teheran (2020) [tmdbid-1]"
+        )
+
+    def test_silo_error_does_not_fail_the_deletion(self):
+        client = MagicMock()
+        client.request_scan.side_effect = RuntimeError("down")
+        self.assertEqual(self._delete_season(client)["notify"], ["silo:failed=1"])
+
+    def test_deleted_movie_asks_silo_to_scan_its_folder(self):
+        client = MagicMock()
+        client.list_libraries.return_value = [
+            {"id": "1", "type": "movies", "enabled": True, "paths": ["/mnt/union/Movies"]}
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            movies, strm_root = os.path.join(tmp, "movies"), os.path.join(tmp, "strm")
+            title = "Alpha (2022) [tmdbid-9]"
+            os.makedirs(os.path.join(movies, title))
+            local = os.path.join(movies, title, f"{title} [LOCAL].mkv")
+            with open(local, "wb") as handle:
+                handle.write(b"x")
+            strm = os.path.join(strm_root, title, f"{title}.strm")
+            core.write_movie_strm_url_sidecar(
+                local, "http://xtream.example/movie/u/p/42.mkv", strm_path=strm
+            )
+            with patch.object(core, "DOWNLOAD_MOVIES_PATH", movies), patch.object(
+                core, "STRM_OUTPUT_MOVIES_PATH", strm_root
+            ), patch.object(
+                core, "notify_media_servers_after_local_download", return_value=[]
+            ), patch.object(library_strm_watch, "_silo_client", return_value=client):
+                result = core.delete_movie_local_and_restore_strm(local)
+            self.assertTrue(os.path.isfile(strm))
+        client.request_scan.assert_called_once_with(f"/mnt/union/Movies/{title}")
+        self.assertEqual(result["notify"], ["silo:ok scans=1"])
+
     def test_silo_error_does_not_fail_the_download(self):
         client = MagicMock()
         client.request_scan.side_effect = RuntimeError("down")
