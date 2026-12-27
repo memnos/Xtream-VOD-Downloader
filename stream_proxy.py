@@ -647,6 +647,30 @@ def retarget_proxy_registry_remote_urls(
                 dirty = True
         if dirty:
             _save_registry(data)
+    # Per-title key files win over the registry at playback: they must follow too.
+    for kind in ("movie", "episode"):
+        try:
+            names = os.listdir(os.path.join(PROXY_KEYS_DIR, kind))
+        except OSError:
+            continue
+        for name in names:
+            if not name.endswith(".json"):
+                continue
+            entry = _read_proxy_key_file(kind, name[: -len(".json")])
+            current = str((entry or {}).get("remote_url") or "").strip()
+            if not current:
+                continue
+            try:
+                new_url = retarget_xtream_media_url(
+                    current, host, user, password, only_from_host=only_from_host
+                )
+            except Exception as exc:  # noqa: BLE001
+                result["errors"].append(f"{kind}/{name}:{exc}")
+                continue
+            if new_url and new_url != current:
+                entry["remote_url"] = new_url
+                entry["updated_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+                _write_proxy_key_file(entry)
     return result
 
 

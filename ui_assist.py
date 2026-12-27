@@ -4,115 +4,19 @@ from __future__ import annotations
 import streamlit as st
 
 from auto_subtitles import read_subtitle_jobs_log
-from core import load_auto_download_config, load_watcher_status, save_auto_download_config
+from core import load_auto_download_config, load_watcher_status
 from deepl_translate import deepl_status_for_ui, load_deepl_usage_status
 from i18n import t
+from ui_common import update_auto_download_config
+from ui_theme import render_page_header
 
 
 def render_playback_assist_section() -> None:
-    st.subheader(t("assist_title"))
-    st.caption(t("assist_help"))
+    render_page_header(t("assist_title"), t("assist_sub"), t("assist_help"))
 
     saved = load_auto_download_config()
     status = load_watcher_status()
 
-    # Essentials always visible. Collapsible blocks stay OUTSIDE st.form
-    # (expanders inside forms stay flattened on this Streamlit build).
-    intro_on = st.checkbox(
-        t("auto_intro_skip_enabled"),
-        value=bool(saved.get("auto_intro_skip_enabled")),
-        help=t("auto_intro_skip_help"),
-    )
-    subs_on = st.checkbox(
-        t("auto_subs_enabled"),
-        value=bool(saved.get("auto_subs_enabled")),
-        help=t("auto_subs_help"),
-    )
-
-    with st.expander(t("assist_intro_section"), expanded=False):
-        intro_dl = st.checkbox(
-            t("auto_intro_skip_download"),
-            value=bool(saved.get("auto_intro_skip_download", True)),
-            help=t("auto_intro_skip_download_help"),
-        )
-        intro_keep = st.checkbox(
-            t("auto_intro_skip_keep_until_watched"),
-            value=bool(saved.get("auto_intro_skip_keep_until_watched")),
-            help=t("auto_intro_skip_keep_until_watched_help"),
-        )
-
-    with st.expander(t("assist_subs_section"), expanded=False):
-        prefer_forced = st.checkbox(
-            t("auto_subs_prefer_forced"),
-            value=bool(saved.get("auto_subs_prefer_forced", True)),
-            help=t("auto_subs_prefer_forced_help"),
-        )
-        lang = st.text_input(
-            t("auto_subs_language"),
-            value=str(saved.get("auto_subs_language") or "it"),
-            help=t("auto_subs_language_help"),
-        )
-
-    with st.expander(t("opensubtitles_section"), expanded=False):
-        st.caption(t("opensubtitles_help"))
-        os_user = st.text_input(
-            t("opensubtitles_username"),
-            value=str(saved.get("opensubtitles_username") or ""),
-        )
-        os_pass = st.text_input(
-            t("opensubtitles_password"),
-            value=str(saved.get("opensubtitles_password") or ""),
-            type="password",
-        )
-        os_key = st.text_input(
-            t("opensubtitles_api_key"),
-            value=str(saved.get("opensubtitles_api_key") or ""),
-            type="password",
-            help=t("opensubtitles_api_key_help"),
-        )
-
-    with st.expander(t("deepl_section"), expanded=False):
-        st.caption(t("deepl_help"))
-        deepl_key = st.text_input(
-            t("deepl_api_key"),
-            value=str(saved.get("deepl_api_key") or ""),
-            type="password",
-            help=t("deepl_api_key_help"),
-        )
-
-    submitted = st.button(
-        t("save_assist_settings"), use_container_width=True, type="primary"
-    )
-
-    if submitted:
-        updated = dict(saved)
-        updated["auto_intro_skip_enabled"] = bool(intro_on)
-        updated["auto_intro_skip_download"] = bool(intro_dl)
-        updated["auto_intro_skip_keep_until_watched"] = bool(intro_keep)
-        updated["auto_subs_enabled"] = bool(subs_on)
-        updated["auto_subs_prefer_forced"] = bool(prefer_forced)
-        updated["auto_subs_language"] = (lang or "it").strip() or "it"
-        updated["opensubtitles_username"] = os_user.strip()
-        updated["opensubtitles_password"] = os_pass.strip()
-        updated["opensubtitles_api_key"] = os_key.strip() or str(
-            saved.get("opensubtitles_api_key") or ""
-        )
-        updated["deepl_api_key"] = deepl_key.strip()
-        save_auto_download_config(updated)
-        st.success(t("assist_settings_saved"))
-        if intro_on or subs_on:
-            if not (
-                updated.get("jellyfin_enabled")
-                or updated.get("emby_enabled")
-                or updated.get("silo_enabled")
-            ):
-                st.warning(t("assist_need_media_server"))
-        saved = updated
-
-    _render_deepl_quota(saved)
-
-    st.divider()
-    st.caption(t("assist_status_caption"))
     running = bool(status.get("running"))
     st.write(
         t("assist_status_line").format(
@@ -122,6 +26,66 @@ def render_playback_assist_section() -> None:
             playing=status.get("current_playing") or "—",
         )
     )
+    render_deepl_quota(saved)
+
+    with st.expander(
+        t("options"),
+        expanded=not (saved.get("auto_intro_skip_enabled") or saved.get("auto_subs_enabled")),
+        icon=":material/tune:",
+    ):
+        tab_intro, tab_subs = st.tabs([t("assist_intro_section"), t("assist_subs_section")])
+        with tab_intro:
+            intro_on = st.checkbox(
+                t("auto_intro_skip_enabled"),
+                value=bool(saved.get("auto_intro_skip_enabled")),
+                help=t("auto_intro_skip_help"),
+            )
+            intro_dl = st.checkbox(
+                t("auto_intro_skip_download"),
+                value=bool(saved.get("auto_intro_skip_download", True)),
+                help=t("auto_intro_skip_download_help"),
+            )
+            intro_keep = st.checkbox(
+                t("auto_intro_skip_keep_until_watched"),
+                value=bool(saved.get("auto_intro_skip_keep_until_watched")),
+                help=t("auto_intro_skip_keep_until_watched_help"),
+            )
+        with tab_subs:
+            subs_on = st.checkbox(
+                t("auto_subs_enabled"),
+                value=bool(saved.get("auto_subs_enabled")),
+                help=t("auto_subs_help"),
+            )
+            prefer_forced = st.checkbox(
+                t("auto_subs_prefer_forced"),
+                value=bool(saved.get("auto_subs_prefer_forced", True)),
+                help=t("auto_subs_prefer_forced_help"),
+            )
+            lang = st.text_input(
+                t("auto_subs_language"),
+                value=str(saved.get("auto_subs_language") or "it"),
+                help=t("auto_subs_language_help"),
+            )
+        submitted = st.button(t("save_options"), key="assist_save", icon=":material/save:")
+
+    if submitted:
+        updated = update_auto_download_config(
+            auto_intro_skip_enabled=bool(intro_on),
+            auto_intro_skip_download=bool(intro_dl),
+            auto_intro_skip_keep_until_watched=bool(intro_keep),
+            auto_subs_enabled=bool(subs_on),
+            auto_subs_prefer_forced=bool(prefer_forced),
+            auto_subs_language=(lang or "it").strip() or "it",
+        )
+        st.success(t("assist_settings_saved"))
+        if intro_on or subs_on:
+            if not (
+                updated.get("jellyfin_enabled")
+                or updated.get("emby_enabled")
+                or updated.get("silo_enabled")
+            ):
+                st.warning(t("assist_need_media_server"))
+
     log_lines = status.get("log") or []
     if log_lines:
         with st.expander(t("assist_status_log"), expanded=False):
@@ -136,7 +100,7 @@ def render_playback_assist_section() -> None:
             st.caption(t("assist_subtitle_jobs_log_empty"))
 
 
-def _render_deepl_quota(saved: dict) -> None:
+def render_deepl_quota(saved: dict) -> None:
     key = str(saved.get("deepl_api_key") or "").strip()
     if not key:
         cached = load_deepl_usage_status()

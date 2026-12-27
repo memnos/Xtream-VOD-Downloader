@@ -15,6 +15,8 @@ from auto_subtitles import (
 )
 from core import load_auto_download_config
 from i18n import t
+from ui_common import link_to_page
+from ui_theme import render_page_header
 
 _LANG_RE = re.compile(r"^[a-z]{2,3}$")
 
@@ -56,13 +58,13 @@ def _show_result(row: dict) -> None:
 
 
 def render_subtitle_request_section() -> None:
-    st.subheader(t("subs_menu_title"))
-    st.caption(t("subs_menu_help"))
+    render_page_header(t("subs_menu_title"), t("subs_menu_help"))
 
     config = load_auto_download_config()
     creds = load_opensubtitles_credentials(config)
     if not creds.get("username") or not creds.get("password"):
         st.warning(t("subs_need_creds"))
+        link_to_page("connections", t("open_connections"))
 
     servers = _enabled_server_labels(config)
     if servers:

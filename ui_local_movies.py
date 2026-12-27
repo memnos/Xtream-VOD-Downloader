@@ -1,4 +1,4 @@
-"""Assist → Local movies: delete local downloads and restore .strm."""
+"""Library → Local movies: delete local downloads and restore .strm."""
 from __future__ import annotations
 
 import pandas as pd
@@ -11,6 +11,8 @@ from core import (
     scan_local_movie_downloads,
 )
 from i18n import t
+from ui_common import link_to_page
+from ui_theme import render_page_header
 
 _FILTER_ALL = "all"
 _FILTER_YES = "yes"
@@ -29,6 +31,7 @@ def _run_local_movies_scan(*, force_catalog: bool = False) -> list[dict]:
         clear_vod_catalog_cache()
     if not (host and user and password):
         st.warning(t("local_movies_need_creds"))
+        link_to_page("connections", t("open_connections"))
         return scan_local_movie_downloads()
     with st.spinner(t("local_movies_scanning")):
         return scan_local_movie_downloads(
@@ -101,8 +104,7 @@ def _delete_paths(paths: list[str], titles_by_path: dict[str, str]) -> None:
 
 
 def render_local_movies_section() -> None:
-    st.subheader(t("local_movies_title"))
-    st.caption(t("local_movies_help"))
+    render_page_header(t("local_movies_title"), t("local_movies_sub"), t("local_movies_help"))
 
     top_l, top_r = st.columns([1, 4])
     with top_l:

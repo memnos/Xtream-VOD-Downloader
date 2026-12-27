@@ -22,7 +22,7 @@ from core import (
     load_credentials,
     load_download_history,
     load_hidden_categories,
-    load_ui_prefs,
+    load_strm_sync_config,
     pick_best_catalog_item,
     prepare_output_dir,
     probe_file_size_bytes,
@@ -31,11 +31,12 @@ from core import (
     run_ytdlp,
     save_auto_download_config,
     save_hidden_categories,
-    save_ui_prefs,
+    save_strm_sync_config,
     sort_catalog_versions,
 )
 from emby_watcher import MediaServerClient
 from i18n import t, translate_history_mode, translate_history_type
+from ui_theme import render_server_card
 
 PENDING_DOWNLOAD_KEY = "pending_download_job"
 
@@ -127,10 +128,44 @@ def load_catalog(host: str, user: str, pw: str, action: str, category_id: str | 
         st.error(t("catalog_load_failed"))
         return []
 
-def save_allow_4k_setting() -> None:
-    config = load_auto_download_config()
-    config["allow_4k"] = bool(st.session_state.get("allow_4k_setting", False))
+def update_auto_download_config(**changes) -> dict:
+    """Save only the given settings; every page owns a few keys of the shared file."""
+    config = {**load_auto_download_config(), **changes}
     save_auto_download_config(config)
+    return config
+
+
+def update_strm_sync_config(**changes) -> dict:
+    """Same as update_auto_download_config, for the library sync settings file."""
+    config = {**load_strm_sync_config(), **changes}
+    save_strm_sync_config(config)
+    return config
+
+
+def get_xtream_credentials() -> tuple[str, str, str]:
+    """Credentials for this session if not remembered on disk, else the saved ones."""
+    creds = st.session_state.get("xtream_session_creds") or load_credentials()
+    return (
+        str(creds.get("host") or ""),
+        str(creds.get("user") or ""),
+        str(creds.get("password") or ""),
+    )
+
+
+def link_to_page(key: str, label: str) -> None:
+    page = (st.session_state.get("_pages") or {}).get(key)
+    if page is not None:
+        st.page_link(page, label=label, icon=":material/arrow_forward:")
+
+
+def require_xtream_credentials() -> tuple[str, str, str]:
+    creds = get_xtream_credentials()
+    if not all(creds):
+        st.info(t("enter_creds"))
+        link_to_page("connections", t("open_connections"))
+        st.stop()
+    return creds
+
 
 def render_quality_catalog(
     items: list[dict],
@@ -344,13 +379,6 @@ def render_movie_available_qualities(
 
     return chosen_version
 
-def pick_item(items, names, label: str):
-    if not items:
-        st.warning(t("no_results", label=label))
-        return None
-    chosen = st.selectbox(label, names)
-    return next(item for item in items if item["name"] == chosen)
-
 def render_file_conflict(existing_path: str, new_title: str, new_path: str) -> None:
     info = describe_existing_file(existing_path)
     col1, col2 = st.columns(2)
@@ -375,9 +403,9 @@ def resolve_overwrite_prompt(job: dict, scope_key: str) -> str | None:
         return job["decision"]
 
     if len(conflicts) == 1:
-        st.warning(f"⚠️ {t('overwrite_one')} {t('overwrite_folder')}")
+        st.warning(f"{t('overwrite_one')} {t('overwrite_folder')}")
     else:
-        st.warning(f"⚠️ {t('overwrite_many', count=len(conflicts))} {t('overwrite_folder')}")
+        st.warning(f"{t('overwrite_many', count=len(conflicts))} {t('overwrite_folder')}")
     for conflict in conflicts:
         render_file_conflict(
             conflict["existing_path"],
@@ -514,10 +542,10 @@ def render_hidden_categories_editor(cats: list, kind: str, label: str, key: str)
     name_to_id = {c["category_name"]: str(c["category_id"]) for c in cats}
     hidden_ids = hidden_category_ids(kind)
     default_names = sorted(name for name, cid in name_to_id.items() if cid in hidden_ids)
-    ready_key = f"{key}_ready"
-    if ready_key not in st.session_state:
+    # Streamlit drops widget state on page change: refill from disk, or saving would
+    # overwrite the hidden categories with an empty list.
+    if key not in st.session_state:
         st.session_state[key] = default_names
-        st.session_state[ready_key] = True
 
     st.multiselect(label, options=sorted(name_to_id.keys()), key=key)
     if st.button(t("btn_save", label=label), key=f"save_{key}"):
@@ -617,69 +645,23 @@ def is_server_monitored(config: dict, server: str, watcher_running: bool) -> boo
     username = str(config.get(f"{server}_username", "")).strip()
     return bool(url and api_key and username)
 
-def render_server_traffic_lights(config: dict, watcher_running: bool, *, compact: bool = False) -> None:
+def render_server_status(config: dict, watcher_running: bool) -> None:
     servers = (
         ("emby", "emby_section"),
         ("jellyfin", "jellyfin_section"),
         ("silo", "silo_section"),
     )
-    if compact:
-        lines = []
-        for server, label_key in servers:
-            active = is_server_monitored(config, server, watcher_running)
-            light = "🟢" if active else "🔴"
-            status_label = t("server_monitor_on") if active else t("server_monitor_off")
-            lines.append(f"{light} {t(label_key)}: {status_label}")
-        st.sidebar.markdown("**" + t("server_monitor_title") + "**")
-        st.sidebar.markdown("\n\n".join(lines))
-        return
-
-    with st.container(border=True):
-        st.markdown(f"### {t('server_monitor_title')}")
-        columns = st.columns(len(servers))
-        for col, (server, label_key) in zip(columns, servers):
-            active = is_server_monitored(config, server, watcher_running)
-            light = "🟢" if active else "🔴"
-            status_label = t("server_monitor_on") if active else t("server_monitor_off")
-            with col:
-                st.markdown(
-                    f'<div style="text-align:center;padding:0.5rem 0">'
-                    f'<div style="font-size:2.75rem;line-height:1">{light}</div>'
-                    f'<div style="font-size:1.1rem;font-weight:600;margin-top:0.35rem">{t(label_key)}</div>'
-                    f'<div style="font-size:0.95rem;opacity:0.85">{status_label}</div>'
-                    f"</div>",
-                    unsafe_allow_html=True,
-                )
+    for col, (server, label_key) in zip(st.columns(len(servers)), servers):
+        active = is_server_monitored(config, server, watcher_running)
+        with col:
+            render_server_card(
+                t(label_key),
+                active,
+                t("server_monitor_on") if active else t("server_monitor_off"),
+            )
 
 def _category_multiselect_options(cats: list, kind: str) -> tuple[list[str], dict[str, str]]:
     visible = visible_categories(cats, kind) if cats else []
     labels = [c["category_name"] for c in visible]
     label_to_id = {c["category_name"]: str(c["category_id"]) for c in visible}
     return labels, label_to_id
-
-def _init_cred_session_state() -> None:
-    saved = load_credentials()
-    defaults = {
-        "xtream_host": saved.get("host", ""),
-        "xtream_user": saved.get("user", ""),
-        "xtream_password": saved.get("password", ""),
-    }
-    for key, value in defaults.items():
-        if key not in st.session_state:
-            st.session_state[key] = value
-
-def _init_ui_nav_session_state() -> None:
-    """Restore last sidebar mode / content type across F5 (persisted in .data)."""
-    prefs = load_ui_prefs()
-    if "ui_mode" not in st.session_state:
-        st.session_state["ui_mode"] = prefs["mode"]
-    if "content_mode" not in st.session_state:
-        st.session_state["content_mode"] = prefs["content"]
-
-def _persist_ui_nav_prefs() -> None:
-    save_ui_prefs(
-        {
-            "mode": st.session_state.get("ui_mode", "manual"),
-            "content": st.session_state.get("content_mode", "movies"),
-        }
-    )

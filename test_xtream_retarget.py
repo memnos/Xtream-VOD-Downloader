@@ -93,6 +93,11 @@ class XtreamRetargetLibraryTest(unittest.TestCase):
         self._reg_env.start()
         # Reload module-level paths that read env at import time.
         stream_proxy.PROXY_REGISTRY_FILE = self.registry
+        keys_dir = mock.patch.object(
+            stream_proxy, "PROXY_KEYS_DIR", os.path.join(self.tmp.name, "proxy_keys")
+        )
+        keys_dir.start()
+        self.addCleanup(keys_dir.stop)
         stream_proxy._REGISTRY_CACHE = None
         stream_proxy._REGISTRY_DIRTY = 0
         import core

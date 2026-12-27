@@ -1,4 +1,4 @@
-"""Visual theme extras for the Streamlit UI."""
+"""Visual theme for the Streamlit UI (colors live in .streamlit/config.toml)."""
 from __future__ import annotations
 
 import html
@@ -9,107 +9,82 @@ from i18n import t
 
 _CSS = """
 <style>
-  .stApp {
-    background:
-      radial-gradient(880px 260px at 12% -40px, rgba(79, 70, 229, 0.16), transparent 62%),
-      radial-gradient(640px 220px at 96% -30px, rgba(255, 122, 89, 0.14), transparent 58%),
-      #f3f5fb;
+  header[data-testid="stHeader"] { background: transparent; }
+  [data-testid="stMainBlockContainer"] { padding-top: 2.6rem; max-width: 1280px; }
+  [data-testid="stSidebar"] { border-right: 1px solid #232838; }
+  [data-testid="stNavSectionHeader"] { color: #9aa3b8; letter-spacing: 0.02em; }
+
+  .xd-page { margin: 0 0 1.1rem; }
+  .xd-page h1 {
+    margin: 0; padding: 0;
+    font-size: 1.85rem; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em;
+    color: #f4f6fc;
   }
-  header[data-testid="stHeader"] {
-    background: transparent;
+  .xd-page p { margin: 0.4rem 0 0; color: #a5adc1; font-size: 0.97rem; max-width: 78ch; }
+
+  .xd-server {
+    display: flex; align-items: center; gap: 0.75rem;
+    padding: 0.85rem 1rem; border-radius: 14px;
+    background: #181c28; border: 1px solid #282e40;
   }
-  [data-testid="stSidebar"] {
-    box-shadow: 10px 0 28px rgba(16, 20, 40, 0.08);
-  }
-  .xd-rail {
-    height: 4px;
-    margin: 0 0 0.9rem;
-    border-radius: 999px;
-    background: linear-gradient(90deg, #8b7cff 0%, #ff7a59 58%, #5ec8ff 100%);
-  }
-  .xd-hero {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    margin: 0.15rem 0 1.15rem;
-    padding: 1rem 1.15rem;
-    border-radius: 18px;
-    background:
-      linear-gradient(135deg, rgba(79, 70, 229, 0.14), rgba(255, 122, 89, 0.08) 48%, rgba(14, 165, 233, 0.1)),
-      #ffffff;
-    border: 1px solid #e1e6f2;
-    box-shadow: 0 10px 28px rgba(28, 34, 51, 0.05);
-  }
-  .xd-logo {
-    width: 58px;
-    height: 58px;
-    flex: 0 0 58px;
-    display: grid;
-    place-items: center;
-    border-radius: 16px;
-    background: linear-gradient(145deg, #5b4ce0 0%, #7c6cff 45%, #ff7a59 100%);
-    box-shadow: 0 8px 18px rgba(79, 70, 229, 0.28);
-  }
-  .xd-kicker {
-    margin: 0;
-    font-size: 0.72rem;
-    font-weight: 600;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: #5b4ce0;
-  }
-  .xd-hero h1 {
-    margin: 0.12rem 0 0;
-    padding: 0;
-    font-size: 1.65rem;
-    line-height: 1.12;
-    font-weight: 700;
-    letter-spacing: -0.03em;
-    color: #161b2e;
-  }
-  .xd-sub {
-    margin: 0.28rem 0 0;
-    color: #5c657a;
-    font-size: 0.95rem;
-  }
+  .xd-dot { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 10px; background: #667089; }
+  .xd-dot.on { background: #34d399; box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.16); }
+  .xd-server b { display: block; font-weight: 600; color: #f4f6fc; line-height: 1.25; }
+  .xd-server span { font-size: 0.88rem; color: #a5adc1; }
+
   [data-testid="stMain"] [data-testid="stMetric"] {
-    background: linear-gradient(180deg, #ffffff, #f7f8fd);
-    border: 1px solid #e1e6f2;
-    border-radius: 14px;
-    padding: 0.7rem 0.9rem 0.45rem;
-    box-shadow: 0 6px 16px rgba(28, 34, 51, 0.04);
+    background: #181c28; border: 1px solid #282e40; border-radius: 14px;
+    padding: 0.7rem 0.9rem 0.55rem;
   }
-  [data-testid="stMain"] [data-testid="stVerticalBlockBorderWrapper"] {
-    border-radius: 16px !important;
-    border-color: #e1e6f2 !important;
-    background: rgba(255, 255, 255, 0.92);
-    box-shadow: 0 8px 22px rgba(28, 34, 51, 0.04);
+
+  /* Catalog grid: name-only cards */
+  .st-key-xd_grid button {
+    height: 5.2rem; justify-content: flex-start; text-align: left;
+    padding: 0.7rem 0.95rem; border-radius: 14px;
+    background: #181c28; border: 1px solid #282e40;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .st-key-xd_grid button:hover, .st-key-xd_grid button:focus-visible {
+    background: #232940; border-color: #8b7cff; color: #ffffff;
+  }
+  .st-key-xd_grid button > div { justify-content: flex-start; width: 100%; }
+  .st-key-xd_grid button p {
+    text-align: left; font-weight: 500; line-height: 1.3; white-space: normal;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
   }
 </style>
 """
 
+
 _LOGO = """
-<svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true">
-  <path d="M8.2 6.4v11.2l9.1-5.6-9.1-5.6z" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="132" height="32" viewBox="0 0 132 32">
+  <rect width="32" height="32" rx="9" fill="#7a6bf5"/>
+  <path d="M12 9.5v13l10.5-6.5z" fill="#fff"/>
+  <text x="42" y="22.5" fill="#f4f6fc" font-family="Outfit, sans-serif" font-size="20" font-weight="600">Xtream</text>
 </svg>
 """
 
 
 def inject_theme() -> None:
     st.html(_CSS)
-    st.sidebar.html('<div class="xd-rail"></div>')
+    st.logo(_LOGO, size="large")
 
 
-def render_app_header() -> None:
-    title = html.escape(t("hero_title"))
-    subtitle = html.escape(t("hero_subtitle"))
-    kicker = html.escape(t("hero_kicker"))
+def render_brand(version: str) -> None:
+    st.sidebar.caption(t("build", version=version))
+
+
+def render_page_header(title: str, subtitle: str = "", details: str = "") -> None:
+    sub = f"<p>{html.escape(subtitle)}</p>" if subtitle else ""
+    st.html(f'<div class="xd-page"><h1>{html.escape(title)}</h1>{sub}</div>')
+    if details:
+        with st.popover(t("how_it_works"), type="tertiary", icon=":material/help:"):
+            st.markdown(details)
+
+
+def render_server_card(name: str, active: bool, status: str) -> None:
+    dot = "xd-dot on" if active else "xd-dot"
     st.html(
-        f'<div class="xd-hero">'
-        f'<div class="xd-logo">{_LOGO}</div>'
-        f"<div>"
-        f'<p class="xd-kicker">{kicker}</p>'
-        f"<h1>{title}</h1>"
-        f'<p class="xd-sub">{subtitle}</p>'
-        f"</div></div>"
+        f'<div class="xd-server"><div class="{dot}"></div>'
+        f"<div><b>{html.escape(name)}</b><span>{html.escape(status)}</span></div></div>"
     )
