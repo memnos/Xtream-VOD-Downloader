@@ -4,7 +4,7 @@
 
 Web UI and background watcher to download movies and TV episodes from an **Xtream Codes** provider, with optional **Emby** and/or **Jellyfin** integration for hands-free episode fetching after playback.
 
-**Languages:** English · [Italiano](README.it.md) (switch anytime in the sidebar)
+**Languages:** English · [Italiano](README.it.md) (switch in Settings → General)
 
 ---
 
@@ -18,7 +18,7 @@ Web UI and background watcher to download movies and TV episodes from an **Xtrea
 Additional capabilities:
 
 - **Dual media server support** — monitor Emby, Jellyfin, or both at the same time
-- **Traffic-light status** — see at a glance which servers are actively monitored (🟢/🔴)
+- **Traffic-light status** — see at a glance which servers are actively monitored on Home
 - **Connection test** — verify Emby/Jellyfin URL, API key, and username before saving
 - Download progress bar (manual and automatic modes)
 - Live watcher dashboard (playback, queue, cooldown, logs)
@@ -29,6 +29,18 @@ Additional capabilities:
 - **English / Italian** UI
 
 ---
+
+## Where to find things
+
+| Section | Pages |
+|---------|-------|
+| **Home** | Server status, running jobs, series to free up, latest titles |
+| **Catalog** | Movies, Series: searchable grid and manual download |
+| **Library** | `.strm` sync, Complete seasons, Local movies, Duration check |
+| **Automation** | Automatic download, Intro and subtitles, Request subtitles |
+| **Settings** | Connections, General, Playback proxy, Maintenance |
+
+Options that affect a single feature live in the **Options** panel of its page. Accounts, servers, keys and shared options live in **Settings**.
 
 ## Quick start (Docker)
 
@@ -58,15 +70,11 @@ Open **http://localhost:8501**
 
 ### 4. First-time setup in the UI
 
-1. Enter **Xtream** host, username, and password in the sidebar.
-2. Select **Automatic** mode in the sidebar.
-3. Open **Automatic download**:
-   - Enable **automatic download**
-   - Under **Emby** and/or **Jellyfin**: check **Monitor**, fill URL / API key / username
-   - Use **🔌 Test Emby** / **🔌 Test Jellyfin** to verify connectivity
-   - Save settings
+1. Enter **Xtream** host, username, and password in **Settings → Connections**.
+2. On the same page, **Emby**, **Jellyfin** or **Silo** tab: check **Monitor**, fill URL / API key / username, use **Test connection** and save.
+3. In **Automation → Automatic download** open **Options**, enable **automatic download** and save.
 
-The **Monitored servers** panel shows green (🟢) when a server is enabled, configured, the watcher is running, and automatic download is on. Red (🔴) means that server is not being monitored.
+**Home** shows a green dot when a server is enabled, configured, the watcher is running, and automatic download is on. A grey dot means that server is not being monitored.
 
 > **Media server on the same machine:** `network_mode: host` in `docker-compose.yml` lets the container use `http://localhost:8096`.  
 > **Media server on another PC:** use its LAN IP, e.g. `http://192.168.1.10:8096`.  
@@ -89,7 +97,8 @@ Hard-refresh the browser (Ctrl+F5) and check the sidebar build number.
 ## Project layout
 
 ```
-├── app.py              # Streamlit UI
+├── app.py              # Page map and navigation
+├── ui_*.py             # One module per page or section
 ├── i18n.py             # English / Italian strings
 ├── core.py             # Xtream API, yt-dlp, paths, config
 ├── emby_watcher.py     # Emby/Jellyfin session watcher & download queue

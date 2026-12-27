@@ -13,11 +13,7 @@ SUPPORTED_LANGS = {
 
 TRANSLATIONS: dict[str, dict[str, str]] = {
     "en": {
-        "page_title": "Xtream VOD Downloader",
-        "app_title": "📺 Xtream VOD Downloader for Emby & Jellyfin",
-        "hero_kicker": "VOD library",
-        "hero_title": "Xtream Downloader",
-        "hero_subtitle": "Movies and series for Emby, Jellyfin and Silo",
+        "app_title": "Xtream VOD Downloader for Emby & Jellyfin",
         "lang_label": "Language",
         "all_categories": "All categories",
         "api_hint": "Tip: select a specific category instead of «All categories».",
@@ -31,9 +27,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "overwrite_one": "The file already exists",
         "overwrite_many": "{count} files already exist",
         "overwrite_folder": "in the destination folder.",
-        "btn_download_anyway": "✅ Download anyway",
-        "btn_skip_existing": "⏭️ Skip existing",
-        "btn_cancel": "❌ Cancel",
+        "btn_download_anyway": "Download anyway",
+        "btn_skip_existing": "Skip existing",
+        "btn_cancel": "Cancel",
         "downloading": "Downloading **{label}**...",
         "no_episodes_pending": "No episodes to download: all selected files already exist.",
         "episode_n_of_total": "Episode {idx}/{total}:",
@@ -46,7 +42,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "no_categories": "No categories available.",
         "btn_save": "Save: {label}",
         "hidden_categories_saved": "Hidden categories updated.",
-        "series_completed": "🗑️ Series / seasons ready to free up",
+        "series_completed": "Series / seasons ready to free up",
         "series_completed_help": (
             "These finished series (TMDB ended) or fully watched local seasons can be "
             "deleted from disk (folders under /download/tv). Matching `.strm` files will "
@@ -54,8 +50,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "season_completed_title": "{name} — Season {season}",
         "folders_to_delete": "{count} folder(s) to delete",
-        "btn_delete_yes": "✅ Yes, delete from disk",
-        "btn_delete_no": "❌ No, keep files",
+        "btn_delete_yes": "Yes, delete from disk",
+        "btn_delete_no": "No, keep files",
         "deleting_and_restoring_strm": "Deleting downloads and restoring .strm…",
         "deleted_series": "Deleted: {name}",
         "deleted_series_restored": (
@@ -79,7 +75,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "metric_download": "Download",
         "metric_queue": "Queued",
         "metric_cooldown": "Cooldown",
-        "server_monitor_title": "Monitored servers",
         "server_monitor_on": "monitoring",
         "server_monitor_off": "off",
         "now_playing": "Now playing: **{title}**",
@@ -96,16 +91,14 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "playback_line": "- **{title}** ({type}, {source}) — {time}",
         "download_line": "- **{title}** ({type}, {mode}) — {time}",
         "log_watcher": "Watcher log",
-        "updated_at": "Updated at {time} (auto-refresh every {seconds}s)",
-        "auto_download_title": "🤖 Automatic download (Emby / Jellyfin / Silo)",
         "auto_download_help": (
             "When you finish an episode on Emby, Jellyfin, or Silo, subsequent episodes available in the library "
             "as `.strm` only are downloaded to your download folders (same as manual mode). "
             "You can enable Emby, Jellyfin, and Silo together; the watcher monitors each configured server. "
             "If you watch from `.strm` (same Xtream provider), the download pauses and resumes "
             "when playback ends. Already downloaded local files do not block new downloads. "
-            "**No need** to click «Connect and load catalog»: the watcher uses Xtream credentials "
-            "from the sidebar and polls your media servers in the background. "
+            "**No need** to load the catalog first: the watcher uses Xtream credentials "
+            "from Settings → Connections and polls your media servers in the background. "
             "The status panel below refreshes automatically every second."
         ),
         "enable_auto": "Enable automatic download",
@@ -155,7 +148,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Fallback if Played is not set yet: treat as watched when playhead reaches this fraction "
             "of runtime (default 0.90)."
         ),
-        "stream_proxy_section": "Progressive play proxy (movies & series)",
         "stream_proxy_enabled": "Serve movie/episode .strm via local progressive proxy",
         "stream_proxy_enabled_help": (
             "Movie and episode .strm files point at this server instead of Xtream. On Play the "
@@ -186,7 +178,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Rewrote {updated} episode .strm (scanned {scanned}, skipped {skipped})."
         ),
         "options_prefetch_section": "Prefetch & movie cleanup",
-        "options_common_section": "Common options (prefetch, proxy, paths)",
         "emby_section": "Emby",
         "jellyfin_section": "Jellyfin",
         "silo_section": "Silo",
@@ -229,29 +220,18 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "series_dest_auto": "Series destination (automatic)",
         "cooldown_seconds": "Pause after episode ends (seconds)",
         "poll_interval": "Server poll interval (seconds)",
-        "save_auto_settings": "💾 Save automatic settings",
-        "test_emby_connection": "🔌 Test Emby",
-        "test_jellyfin_connection": "🔌 Test Jellyfin",
-        "test_silo_connection": "🔌 Test Silo",
         "server_test_missing_fields": "Fill in URL, API key and username first.",
         "server_test_ok": "**{server}** — {detail}",
         "server_test_fail": "**{server}** — {detail}",
         "auto_settings_saved": "Settings saved. The watcher will pick them up within 15 seconds.",
-        "sidebar_login": "🔑 Xtream Login",
-        "sidebar_options": "Options",
-        "nav_section": "Navigation",
-        "nav_section_label": "Section",
-        "nav_download": "Download",
-        "nav_library": "Library",
-        "nav_assist": "Assist",
         "include_4k_strm_help": "Allow 4K titles when generating the .strm library (independent from the global download 4K setting).",
         "build": "Build {version}",
-        "host": "Host (e.g. http://provider.com:80)",
+        "host": "Host (e.g. `http://provider.com:80`)",
         "username": "Username",
         "password": "Password",
         "remember_creds": "Remember credentials",
-        "clear_creds": "🗑️ Clear saved credentials",
-        "retarget_xtream": "🔁 Retarget library URLs",
+        "clear_creds": "Clear saved credentials",
+        "retarget_xtream": "Retarget library URLs",
         "retarget_xtream_help": (
             "If only the Xtream link/credentials changed (same stream ids), "
             "retarget existing .strm / proxy registry URLs — no full sync, no Silo rescan."
@@ -271,17 +251,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Silo does not need a full library rescan — paths are unchanged. "
             "Skip «Sync now» unless you also want new catalog titles."
         ),
-        "unlock_ui": "🔄 Unlock interface",
+        "unlock_ui": "Unlock interface",
         "unlock_ui_help": "Clears pending downloads in this session",
-        "mode_label": "Mode",
-        "mode_manual": "Manual download",
-        "mode_strm": ".strm library",
-        "mode_duration": "Duration audit",
-        "mode_auto": "Automatic download",
-        "mode_assist": "Playback assist",
-        "mode_local_movies": "Local movies",
-        "mode_subtitles": "Subtitles",
-        "subs_menu_title": "Request subtitles",
         "subs_menu_help": (
             "Search OpenSubtitles and save the file next to the video, strm or local. "
             "The list is the libraries of the enabled servers, not the Xtream catalog. "
@@ -293,7 +264,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "subs_search": "Title",
         "subs_search_help": "Matches titles in Silo, Jellyfin and Emby, whichever are enabled.",
         "subs_servers": "Searching {servers}",
-        "subs_no_servers": "No media server is enabled. Turn on Silo, Jellyfin or Emby in Playback assist.",
         "subs_type_more": "Type at least two letters.",
         "subs_searching": "Searching the libraries…",
         "subs_pick": "Match",
@@ -317,7 +287,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "subs_rescan": "Rescan library",
         "subs_count": "{count} results",
         "subs_request": "Search and download",
-        "subs_need_creds": "Set the OpenSubtitles username and password under Playback assist first.",
         "subs_progress": "{done}/{total} · saved {ok} · already there {skipped} · missing {failed}",
         "local_movies_title": "Local movies",
         "local_movies_help": (
@@ -357,7 +326,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "local_movies_confirm_no": "No",
         "local_movies_deleted_ok": "Deleted «{title}» and restored .strm.",
         "local_movies_deleted_err": "Could not delete «{title}»: {error}",
-        "assist_title": "Playback assist (intro skip + subtitles)",
         "assist_intro_section": "Intro skip options",
         "assist_subs_section": "Subtitle options",
         "assist_status_log": "Watcher / assist log",
@@ -371,7 +339,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "When you start watching a series episode on Emby/Jellyfin, the watcher can "
             "create intro skip segments and download Italian subtitles beside the `.strm`. "
             "Intro analysis may temporarily download a hidden sample (strm/proxy playback stays). "
-            "Uses the same Emby/Jellyfin connection as Automatic download."
+            "Uses the servers set in Settings → Connections."
         ),
         "auto_intro_skip_enabled": "Auto intro skip for series you start watching",
         "auto_intro_skip_help": (
@@ -411,7 +379,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "auto_subs_language": "Subtitle language code",
         "auto_subs_language_help": "OpenSubtitles language (default: it).",
-        "opensubtitles_section": "OpenSubtitles.com",
         "opensubtitles_help": (
             "Optional if Jellyfin Open Subtitles plugin credentials are readable on this host. "
             "Forced Italian usually requires the OpenSubtitles.com API (not JF search alone)."
@@ -420,7 +387,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "opensubtitles_password": "OpenSubtitles password",
         "opensubtitles_api_key": "OpenSubtitles API key",
         "opensubtitles_api_key_help": "Defaults to the Jellyfin plugin key if left empty.",
-        "deepl_section": "DeepL Free (EN forced → IT)",
         "deepl_help": (
             "When Italian forced subtitles are missing, download English forced / foreign-parts-only "
             "from OpenSubtitles and translate them with DeepL Free (~500k characters/month). "
@@ -435,18 +401,13 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "EN forced subtitles will not be translated until next month (or add LibreTranslate later)."
         ),
         "deepl_quota_check_failed": "Could not check DeepL quota: {error}",
-        "save_assist_settings": "Save assist settings",
         "assist_settings_saved": "Assist settings saved.",
-        "assist_need_media_server": "Enable Jellyfin, Emby, or Silo under Automatic download first.",
-        "assist_status_caption": "Watcher / assist status",
         "assist_status_line": "Running: {running} · Intro: {intro} · Subs: {subs} · Playing: {playing}",
         "yes": "yes",
         "no": "no",
-        "enter_creds": "Enter Xtream credentials in the sidebar to get started.",
-        "content_type": "What do you want to download?",
         "content_movies": "Movies",
         "content_series": "TV series",
-        "hidden_categories": "🙈 Hidden categories",
+        "hidden_categories": "Hidden categories",
         "hidden_count": "Currently hidden: {vod} movie · {series} series categories",
         "load_categories": "Load categories",
         "loading": "Loading...",
@@ -454,20 +415,14 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "hide_series_cats": "Hide series categories",
         "show_all_categories": "Show all categories",
         "load_categories_hint": "Press «Load categories» to configure.",
-        "connect_movies": "🔌 Connect and load movie catalog",
-        "connect_series": "🔌 Connect and load series catalog",
-        "connect_movies_hint": "Press «Connect and load movie catalog» to start.",
-        "connect_series_hint": "Press «Connect and load series catalog» to start.",
         "connecting": "Connecting to Xtream...",
         "category": "Category",
-        "category_series": "Series category",
-        "search_movies": "🔍 Search movies",
+        "search_movies": "Search movies",
         "search_movies_ph": "e.g. Avatar, Batman, 2024...",
-        "search_series": "🔍 Search series",
+        "search_series": "Search series",
         "search_series_ph": "e.g. Breaking Bad, The Office...",
         "movies_found": "{count} movies found",
         "series_found": "{count} series found",
-        "include_4k": "Include 4K versions",
         "include_4k_help": (
             "When off, 4K/UHD/2160p entries are ignored and the best non-4K version "
             "is selected automatically among duplicates."
@@ -479,16 +434,16 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "quality_4k_excluded": "4K excluded",
         "available_qualities": "Available qualities",
         "quality_line_selected": "✓ **{quality}** — {name} *(selected for download)*",
-        "quality_line_suggested": "⭐ **{quality}** — {name} *(suggested)*",
+        "quality_line_suggested": "**{quality}** — {name} *(suggested)*",
         "quality_line_available": "○ {quality} — {name}",
         "quality_line_excluded": "○ {quality} — {name} *(4K disabled)*",
-        "quality_with_category": "{quality} · 📁 {category}",
+        "quality_with_category": "{quality} · {category}",
         "category_unknown": "Unknown category",
-        "reanalyze_quality": "🔄 Re-analyze",
+        "reanalyze_quality": "Re-analyze",
         "select_version": "Version for download",
         "version_option": "{line} — {name}",
-        "version_option_suggested": "⭐ {line} — {name} *(suggested)*",
-        "version_suggested": "⭐ {label} *(suggested)*",
+        "version_option_suggested": "{line} — {name} *(suggested)*",
+        "version_suggested": "{label} *(suggested)*",
         "version_excluded_4k": "{label} *(4K disabled)*",
         "version_manual_override": "You selected a version different from the suggested one.",
         "quality_probing": "Analyzing stream quality (~2 s per version)...",
@@ -500,10 +455,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "quality_with_id": "ID {stream_id} · {quality}",
         "quality_from_cache": "*(cache)*",
         "quality_unknown": "Unknown",
-        "select_movie": "Select movie",
-        "select_series": "Select series",
         "destination": "Destination",
-        "download_movie": "🚀 Download movie",
+        "download_movie": "Download movie",
         "season": "Season",
         "seasons": "Seasons",
         "seasons_help": (
@@ -515,10 +468,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "episodes_queued": (
             "{count} episodes from {n_seasons} season(s), to be downloaded in order."
         ),
-        "search_episode": "🔍 Search episode",
+        "search_episode": "Search episode",
         "search_episode_ph": "e.g. pilot, E01, episode title...",
         "episodes_to_download": "Episodes to download",
-        "download_episodes": "🚀 Download selected episodes",
+        "download_episodes": "Download selected episodes",
         "select_one_episode": "Select at least one episode.",
         "dest_movies": "Movies",
         "dest_tv": "TV series",
@@ -526,7 +479,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "type_series": "Series",
         "mode_manual_tag": "manual",
         "mode_auto_tag": "automatic",
-        "strm_sync_title": "📂 .strm library sync (Jellyfin / Emby)",
         "strm_sync_help": (
             "Generate or update `.strm` files from the Xtream catalog. "
             "Each file contains the stream URL — Jellyfin/Emby plays directly from the provider. "
@@ -536,14 +488,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "strm_load_categories": "Load categories",
         "strm_categories_loaded": "Loaded {vod} movie and {series} series categories. Select below, then save.",
         "strm_categories_load_failed": "Could not load categories from the provider. Check credentials and try again.",
-        "strm_hidden_excluded": "Hidden categories excluded: {vod} movie · {series} series (manage in the sidebar)",
+        "strm_hidden_excluded": "Hidden categories excluded: {vod} movie · {series} series (manage in Settings → General)",
         "strm_sync_movies": "Sync movies",
         "strm_sync_series": "Sync TV series",
-        "strm_paths_section": "Paths, update and cleanup",
         "strm_movies_output": "Movies output folder",
-        "strm_duration_options": "Audit options",
-        "strm_jf_push_options": "Jellyfin push options",
-        "strm_mismatch_options": "Mismatch resolve options",
         "strm_series_output": "Series output folder",
         "strm_output_help": "Path inside the container, e.g. /strm/movies",
         "strm_movie_categories": "Movie categories (empty = all visible)",
@@ -567,7 +515,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "When cleanup is enabled, skip deletions if this scan sees fewer expected .strm "
             "than the selected percentage of files already present. Protects against empty/partial provider responses."
         ),
-        "strm_tmdb_section": "TMDB matching (clean Jellyfin naming)",
         "strm_use_tmdb": "Match titles with TMDB",
         "strm_use_tmdb_help": (
             "Renames folders to 'Title (Year) [tmdbid-12345]'. First run is slower "
@@ -589,7 +536,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "counts (e.g. Messiah S01E11 when TMDB only has 10). Also deletes existing "
             "phantom .strm/.nfo. If TMDB season data is unavailable, episodes are kept."
         ),
-        "strm_schedule_section": "Scheduled sync",
         "strm_schedule_enabled": "Enable scheduled sync",
         "strm_schedule_enabled_help": (
             "Runs automatically in the background using saved Xtream credentials and these settings."
@@ -641,7 +587,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "strm_exclude_terms_help": "Case-insensitive. A title matching any term is skipped.",
         "strm_adult_terms": "Adult terms (one per line)",
         "strm_adult_terms_help": "Used when 'Skip adult content' is on. Edit to taste.",
-        "strm_refresh_section": "After sync",
         "strm_convert_4k_only": "Download 4K-only movies and convert to 1080p",
         "strm_convert_4k_only_help": (
             "After STRM sync, download movies that exist only in 4K (no 1080p/HD alternate), "
@@ -658,11 +603,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "strm_refresh_emby": "Refresh Emby library",
         "strm_refresh_jellyfin": "Refresh Jellyfin library",
-        "strm_refresh_disabled_hint": (
-            "Enable Emby or Jellyfin in automatic download settings to refresh libraries after sync."
-        ),
-        "strm_save_settings": "💾 Save settings",
-        "strm_sync_now": "🚀 Sync now",
+        "strm_sync_now": "Sync now",
         "strm_settings_saved": "STRM sync settings saved.",
         "strm_nothing_selected": "Select at least movies or series to sync.",
         "strm_already_running": "A sync is already running.",
@@ -689,13 +630,12 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "strm_duration_force_rescan_help": (
             "Clear previous results and probe every movie again."
         ),
-        "strm_duration_audit_now": "🔍 Audit movie durations",
-        "strm_duration_audit_stop": "⏹ Stop audit",
+        "strm_duration_audit_now": "Audit movie durations",
+        "strm_duration_audit_stop": "Stop audit",
         "strm_duration_audit_stopped": "Duration audit stop requested.",
         "strm_duration_audit_not_running": "No duration audit is running.",
         "strm_duration_audit_started": "Duration audit started in background.",
         "strm_duration_already_running": "A duration audit is already running.",
-        "strm_duration_need_tmdb": "Configure a TMDB API key in STRM sync settings first.",
         "strm_duration_status_title": "Duration audit status",
         "strm_duration_metric_checked": "Stored",
         "strm_duration_metric_skipped": "Skipped",
@@ -730,7 +670,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "strm_jf_movies_root_help": "Path inside Jellyfin container, e.g. /media/movies",
         "strm_jf_force_repush": "Force re-push everything",
         "strm_jf_force_repush_help": "Ignore previous push fingerprints and send all items again.",
-        "strm_jf_push_now": "📤 Push to Jellyfin",
+        "strm_jf_push_now": "Push to Jellyfin",
         "strm_jf_push_started": "Jellyfin push started.",
         "strm_jf_push_already_running": "A Jellyfin push is already running.",
         "strm_jf_push_status_title": "Jellyfin push status",
@@ -748,7 +688,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "strm_mismatch_resolve_limit": "Sample size (0 = all)",
         "strm_mismatch_resolve_limit_help": "Analyze the N largest |delta| mismatches first.",
-        "strm_mismatch_resolve_now": "🔎 Analyze mismatches",
+        "strm_mismatch_resolve_now": "Analyze mismatches",
         "strm_mismatch_resolve_started": "Mismatch analysis started.",
         "strm_mismatch_resolve_already_running": "Mismatch analysis is already running.",
         "strm_mismatch_resolve_status_title": "Mismatch analysis status",
@@ -772,7 +712,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "and re-pushes media info. Only high-confidence candidates (Ready)."
         ),
         "strm_mismatch_apply_min_sim": "Minimum title similarity to apply",
-        "strm_mismatch_apply_now": "✍️ Apply ready retags ({count})",
+        "strm_mismatch_apply_now": "Apply ready retags ({count})",
         "strm_mismatch_apply_started": "Retag apply started.",
         "strm_mismatch_apply_already_running": "Retag apply is already running.",
         "strm_mismatch_apply_status_title": "Apply status",
@@ -826,7 +766,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "strm_sync_summary_removed_movies": ", {count} removed",
         "strm_sync_summary_removed_episodes": ", {count} episodes removed",
         "strm_log": "Sync log",
-        "strm_promote_title": "📦 Promote test library → working folder",
+        "strm_promote_title": "Promote test library → working folder",
         "strm_promote_help": (
             "Move generated .strm (and .nfo) from a test folder into the working folder, "
             "keeping the structure. TMDB cache persists, so nothing is recomputed."
@@ -835,7 +775,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "strm_promote_src_series": "Source series folder (test)",
         "strm_promote_dst": "Destination movies folder (working)",
         "strm_promote_dst_series": "Destination series folder (working)",
-        "strm_promote_button": "📦 Move test → working",
+        "strm_promote_button": "Move test → working",
         "strm_promote_same_path": "Source and destination are identical: {path}",
         "strm_promote_done": "Moved {moved} file(s).",
         "strm_recent_title": "Recently added after STRM sync",
@@ -851,7 +791,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "strm_recent_col_files": ".strm files",
         "strm_recent_empty_movies": "No movie folders found in the STRM output path.",
         "strm_recent_empty_series": "No series folders found in the STRM output path.",
-        "strm_complete_title": "Complete seasons",
         "strm_complete_help": (
             "Phase 1: seasons complete on disk with at least one JF play — cumulative history. "
             "Phase 2: only seasons that received newly created .strm files; when a new episode "
@@ -888,13 +827,90 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "strm_complete_col_first_seen": "Added to list",
         "strm_complete_log": "Season analysis log",
         "series_default": "Series",
+        # Navigation, page headers and settings
+        "page_title": "Xtream",
+        "enter_creds": "Add your Xtream credentials in Settings → Connections to start.",
+        "nav_home": "Home",
+        "nav_catalog": "Catalog",
+        "nav_library": "Library",
+        "nav_automation": "Automation",
+        "nav_settings": "Settings",
+        "nav_sync": "Sync",
+        "nav_seasons": "Complete seasons",
+        "nav_local_movies": "Local movies",
+        "nav_durations": "Duration check",
+        "nav_auto_download": "Automatic download",
+        "nav_assist": "Intro and subtitles",
+        "nav_request_subtitles": "Request subtitles",
+        "nav_connections": "Connections",
+        "nav_general": "General",
+        "nav_proxy": "Playback proxy",
+        "nav_maintenance": "Maintenance",
+        "options": "Options",
+        "save_options": "Save options",
+        "btn_save_plain": "Save",
+        "test_connection": "Test connection",
+        "how_it_works": "How it works",
+        "open_connections": "Open Connections",
+        "open_home": "Open Home",
+        "open_page": "Open page",
+        "home_help": "Server status, running jobs and choices waiting for you.",
+        "home_activity": "Running now",
+        "home_no_activity": "Nothing is running.",
+        "home_recent": "Latest in the .strm library",
+        "home_recent_empty": "No titles yet. Run a sync to fill the library.",
+        "deletions_pending": "Series or seasons waiting for a decision on Home: {count}",
+        "catalog_movies_help": "Pick a title to choose the version and download it.",
+        "catalog_series_help": "Pick a title to choose seasons and episodes.",
+        "connect_movies": "Load movie catalog",
+        "connect_series": "Load series catalog",
+        "connect_movies_hint": "The movie catalog is not loaded yet.",
+        "connect_series_hint": "The series catalog is not loaded yet.",
+        "back_to_catalog": "Back to catalog",
+        "page_prev": "Previous",
+        "page_next": "Next",
+        "page_of": "Page {page} of {pages}",
+        "strm_sync_title": "Library sync",
+        "strm_sync_sub": "Create and update the .strm files your media servers read.",
+        "strm_tab_content": "Content",
+        "strm_tab_paths": "Folders and cleanup",
+        "strm_tab_tmdb": "TMDB matching",
+        "strm_tab_schedule": "Schedule",
+        "strm_tab_after": "After the sync",
+        "allow_4k_library": "4K in the .strm library",
+        "allow_4k_downloads": "4K in downloads",
+        "tmdb_key_missing": "TMDB matching needs an API key.",
+        "strm_duration_need_tmdb": "Add the TMDB API key in Settings → Connections first.",
+        "strm_refresh_disabled_hint": "Enable Emby or Jellyfin in Settings → Connections to refresh their libraries.",
+        "strm_complete_sub": "Seasons with every episode available, refreshed on request.",
+        "local_movies_sub": "Free disk space by deleting local files and restoring their .strm.",
+        "durations_help": "Find movies matched to the wrong title, fix them, then send the data to Jellyfin.",
+        "durations_step_audit": "1. Check",
+        "durations_step_fix": "2. Fix",
+        "durations_step_push": "3. Send to Jellyfin",
+        "auto_download_title": "Automatic download",
+        "auto_download_sub": "Downloads the next episodes while you watch a series.",
+        "auto_tab_main": "Downloads",
+        "auto_tab_prefetch": "Playback buffer",
+        "auto_tab_cleanup": "After watching",
+        "assist_title": "Intro and subtitles",
+        "assist_sub": "Intro skip and automatic subtitles for what you are watching.",
+        "assist_need_media_server": "Enable Jellyfin, Emby or Silo in Settings → Connections first.",
+        "subs_menu_title": "Request subtitles",
+        "subs_need_creds": "Set the OpenSubtitles username and password in Settings → Connections first.",
+        "subs_no_servers": "No server is enabled. Turn on Silo, Jellyfin or Emby in Settings → Connections.",
+        "connections_help": "Accounts, servers and keys. Each tab is saved on its own.",
+        "connection_saved": "Connection saved.",
+        "xtream_session_only": "Credentials kept for this session only: background jobs cannot use them.",
+        "remember_creds_help": "Background downloads and scheduled syncs need saved credentials.",
+        "general_help": "Language, download quality and catalog categories.",
+        "proxy_help": "Serves .strm movies and episodes through this program.",
+        "proxy_saved": "Proxy settings saved.",
+        "maintenance_help": "Occasional operations on the library and on this session.",
+        "unlock_ui_done": "Pending download cleared. The catalog will be loaded again.",
     },
     "it": {
-        "page_title": "Xtream VOD Downloader",
-        "app_title": "📺 Xtream VOD Downloader per Emby e Jellyfin",
-        "hero_kicker": "Libreria VOD",
-        "hero_title": "Xtream Downloader",
-        "hero_subtitle": "Film e serie per Emby, Jellyfin e Silo",
+        "app_title": "Xtream VOD Downloader per Emby e Jellyfin",
         "lang_label": "Lingua",
         "all_categories": "Tutte le categorie",
         "api_hint": "Suggerimento: seleziona una categoria specifica invece di «Tutte le categorie».",
@@ -908,9 +924,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "overwrite_one": "Il file esiste già",
         "overwrite_many": "{count} file esistono già",
         "overwrite_folder": "nella cartella di destinazione.",
-        "btn_download_anyway": "✅ Scarica comunque",
-        "btn_skip_existing": "⏭️ Salta esistenti",
-        "btn_cancel": "❌ Annulla",
+        "btn_download_anyway": "Scarica comunque",
+        "btn_skip_existing": "Salta esistenti",
+        "btn_cancel": "Annulla",
         "downloading": "Scaricamento di **{label}** in corso...",
         "no_episodes_pending": "Nessun episodio da scaricare: tutti i file selezionati esistono già.",
         "episode_n_of_total": "Episodio {idx}/{total}:",
@@ -923,7 +939,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "no_categories": "Nessuna categoria disponibile.",
         "btn_save": "Salva: {label}",
         "hidden_categories_saved": "Categorie nascoste aggiornate.",
-        "series_completed": "🗑️ Serie / stagioni da liberare",
+        "series_completed": "Serie / stagioni da liberare",
         "series_completed_help": (
             "Serie finite (TMDB conclusa) o stagioni locali completamente viste: puoi "
             "eliminare i download dal disco (cartelle in /download/tv). Per quegli episodi "
@@ -931,8 +947,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "season_completed_title": "{name} — Stagione {season}",
         "folders_to_delete": "{count} cartella/e da eliminare",
-        "btn_delete_yes": "✅ Sì, elimina dal disco",
-        "btn_delete_no": "❌ No, mantieni i file",
+        "btn_delete_yes": "Sì, elimina dal disco",
+        "btn_delete_no": "No, mantieni i file",
         "deleting_and_restoring_strm": "Eliminazione download e ripristino .strm…",
         "deleted_series": "Eliminata: {name}",
         "deleted_series_restored": (
@@ -956,7 +972,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "metric_download": "Download",
         "metric_queue": "In coda",
         "metric_cooldown": "Cooldown",
-        "server_monitor_title": "Server monitorati",
         "server_monitor_on": "monitorato",
         "server_monitor_off": "spento",
         "now_playing": "In riproduzione: **{title}**",
@@ -973,16 +988,14 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "playback_line": "- **{title}** ({type}, {source}) — {time}",
         "download_line": "- **{title}** ({type}, {mode}) — {time}",
         "log_watcher": "Log watcher",
-        "updated_at": "Aggiornato alle {time} (refresh automatico ogni {seconds}s)",
-        "auto_download_title": "🤖 Download automatico (Emby / Jellyfin / Silo)",
         "auto_download_help": (
             "Quando finisci un episodio su Emby, Jellyfin o Silo, gli episodi successivi presenti in libreria "
             "solo come `.strm` vengono scaricati nelle cartelle di download (come la modalità manuale). "
             "Puoi abilitare insieme Emby, Jellyfin e Silo: il watcher monitora ogni server configurato. "
             "Se guardi da `.strm` (stesso provider Xtream), il download va in pausa e riprende "
             "automaticamente a fine riproduzione. I file locali già scaricati non bloccano il download. "
-            "**Non serve** premere «Connetti e carica catalogo»: il watcher usa le credenziali Xtream "
-            "della sidebar e interroga i media server in background. "
+            "**Non serve** caricare prima il catalogo: il watcher usa le credenziali Xtream "
+            "di Impostazioni → Connessioni e interroga i media server in background. "
             "Lo stato sotto si aggiorna da solo ogni secondo."
         ),
         "enable_auto": "Abilita download automatico",
@@ -1032,7 +1045,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Se Played non è ancora impostato: considerato visto quando la posizione raggiunge "
             "questa frazione della durata (default 0.90)."
         ),
-        "stream_proxy_section": "Proxy riproduzione progressiva (film e serie)",
         "stream_proxy_enabled": "Servi gli .strm film/episodi tramite proxy locale progressivo",
         "stream_proxy_enabled_help": (
             "Gli .strm film ed episodio puntano a questo server invece che a Xtream. Al Play il "
@@ -1061,7 +1073,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Riscritti {updated} .strm episodio (scansionati {scanned}, saltati {skipped})."
         ),
         "options_prefetch_section": "Prefetch e pulizia film",
-        "options_common_section": "Opzioni comuni (prefetch, proxy, percorsi)",
         "emby_section": "Emby",
         "jellyfin_section": "Jellyfin",
         "silo_section": "Silo",
@@ -1104,29 +1115,18 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "series_dest_auto": "Destinazione serie (automatico)",
         "cooldown_seconds": "Pausa dopo fine episodio (secondi)",
         "poll_interval": "Intervallo controllo server (secondi)",
-        "save_auto_settings": "💾 Salva impostazioni automatiche",
-        "test_emby_connection": "🔌 Test Emby",
-        "test_jellyfin_connection": "🔌 Test Jellyfin",
-        "test_silo_connection": "🔌 Test Silo",
         "server_test_missing_fields": "Compila prima URL, API key e username.",
         "server_test_ok": "**{server}** — {detail}",
         "server_test_fail": "**{server}** — {detail}",
         "auto_settings_saved": "Impostazioni salvate. Il watcher leggerà le nuove impostazioni entro 15 secondi.",
-        "sidebar_login": "🔑 Xtream Login",
-        "sidebar_options": "Opzioni",
-        "nav_section": "Navigazione",
-        "nav_section_label": "Sezione",
-        "nav_download": "Download",
-        "nav_library": "Libreria",
-        "nav_assist": "Assist",
         "include_4k_strm_help": "Consenti titoli 4K quando generi la libreria .strm (indipendente dall'impostazione 4K globale per i download).",
         "build": "Build {version}",
-        "host": "Host (es. http://provider.com:80)",
+        "host": "Host (es. `http://provider.com:80`)",
         "username": "Username",
         "password": "Password",
         "remember_creds": "Ricorda credenziali",
-        "clear_creds": "🗑️ Elimina credenziali salvate",
-        "retarget_xtream": "🔁 Aggiorna URL libreria",
+        "clear_creds": "Elimina credenziali salvate",
+        "retarget_xtream": "Aggiorna URL libreria",
         "retarget_xtream_help": (
             "Se è cambiato solo il link/credenziali Xtream (stessi stream id), "
             "riscrivi gli URL degli .strm / registry proxy — senza sync completo e senza rescan Silo."
@@ -1146,17 +1146,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Silo non deve rifare la scansione completa — i percorsi non cambiano. "
             "Non serve «Sincronizza ora» salvo che tu voglia anche i titoli nuovi del catalogo."
         ),
-        "unlock_ui": "🔄 Sblocca interfaccia",
+        "unlock_ui": "Sblocca interfaccia",
         "unlock_ui_help": "Cancella download in sospeso nella sessione",
-        "mode_label": "Modalità",
-        "mode_manual": "Download manuale",
-        "mode_strm": "Libreria .strm",
-        "mode_duration": "Audit durata",
-        "mode_auto": "Download automatico",
-        "mode_assist": "Assist riproduzione",
-        "mode_local_movies": "Film locali",
-        "mode_subtitles": "Sottotitoli",
-        "subs_menu_title": "Richiedi sottotitoli",
         "subs_menu_help": (
             "Cerca su OpenSubtitles e salva il file accanto al video, strm o locale. "
             "L'elenco è quello delle librerie dei server abilitati, non il catalogo Xtream. "
@@ -1168,7 +1159,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "subs_search": "Titolo",
         "subs_search_help": "Cerca i titoli in Silo, Jellyfin ed Emby, quelli abilitati.",
         "subs_servers": "Cerco in {servers}",
-        "subs_no_servers": "Nessun server è abilitato. Attiva Silo, Jellyfin o Emby in Assist riproduzione.",
         "subs_type_more": "Scrivi almeno due lettere.",
         "subs_searching": "Cerco nelle librerie…",
         "subs_pick": "Corrispondenza",
@@ -1192,7 +1182,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "subs_rescan": "Riscansiona libreria",
         "subs_count": "{count} risultati",
         "subs_request": "Cerca e scarica",
-        "subs_need_creds": "Prima imposta username e password OpenSubtitles in Assist riproduzione.",
         "subs_progress": "{done}/{total} · salvati {ok} · già presenti {skipped} · assenti {failed}",
         "local_movies_title": "Film locali",
         "local_movies_help": (
@@ -1232,7 +1221,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "local_movies_confirm_no": "No",
         "local_movies_deleted_ok": "Eliminato «{title}» e ripristinato lo .strm.",
         "local_movies_deleted_err": "Impossibile eliminare «{title}»: {error}",
-        "assist_title": "Assist riproduzione (intro skip + sottotitoli)",
         "assist_intro_section": "Opzioni intro skip",
         "assist_subs_section": "Opzioni sottotitoli",
         "assist_status_log": "Log watcher / assist",
@@ -1246,7 +1234,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Quando inizi a guardare un episodio su Emby/Jellyfin, il watcher può "
             "creare i segmenti intro skip e scaricare i sottotitoli italiani accanto allo `.strm`. "
             "Per l'intro può scaricare temporaneamente un campione nascosto (la visione resta su strm/proxy). "
-            "Usa la stessa connessione Emby/Jellyfin del Download automatico."
+            "Usa i server impostati in Impostazioni → Connessioni."
         ),
         "auto_intro_skip_enabled": "Intro skip automatico per le serie che inizi a guardare",
         "auto_intro_skip_help": (
@@ -1285,7 +1273,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "auto_subs_language": "Codice lingua sottotitoli",
         "auto_subs_language_help": "Lingua OpenSubtitles (default: it).",
-        "opensubtitles_section": "OpenSubtitles.com",
         "opensubtitles_help": (
             "Opzionale se le credenziali del plugin Open Subtitles di Jellyfin sono leggibili "
             "su questo host. I forced italiani di solito richiedono l'API OpenSubtitles.com."
@@ -1294,7 +1281,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "opensubtitles_password": "Password OpenSubtitles",
         "opensubtitles_api_key": "API key OpenSubtitles",
         "opensubtitles_api_key_help": "Se vuoto, usa la chiave del plugin Jellyfin.",
-        "deepl_section": "DeepL Free (forced EN → IT)",
         "deepl_help": (
             "Se manca il forced italiano, scarica forced / foreign-parts-only inglesi da OpenSubtitles "
             "e li traduce con DeepL Free (~500k caratteri/mese). "
@@ -1309,18 +1295,13 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "I forced EN non verranno tradotti fino al prossimo mese (oppure si potrà aggiungere LibreTranslate)."
         ),
         "deepl_quota_check_failed": "Impossibile verificare la quota DeepL: {error}",
-        "save_assist_settings": "Salva impostazioni assist",
         "assist_settings_saved": "Impostazioni assist salvate.",
-        "assist_need_media_server": "Abilita prima Jellyfin, Emby o Silo nel menu Download automatico.",
-        "assist_status_caption": "Stato watcher / assist",
         "assist_status_line": "Attivo: {running} · Intro: {intro} · Subs: {subs} · In play: {playing}",
         "yes": "sì",
         "no": "no",
-        "enter_creds": "Inserisci le credenziali Xtream nella barra laterale per iniziare.",
-        "content_type": "Cosa vuoi scaricare?",
         "content_movies": "Film",
         "content_series": "Serie TV",
-        "hidden_categories": "🙈 Categorie nascoste",
+        "hidden_categories": "Categorie nascoste",
         "hidden_count": "Attualmente nascoste: {vod} categorie film · {series} categorie serie",
         "load_categories": "Carica categorie",
         "loading": "Caricamento...",
@@ -1328,20 +1309,14 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "hide_series_cats": "Nascondi categorie serie",
         "show_all_categories": "Mostra tutte le categorie",
         "load_categories_hint": "Premi «Carica categorie» per configurare.",
-        "connect_movies": "🔌 Connetti e carica catalogo film",
-        "connect_series": "🔌 Connetti e carica catalogo serie",
-        "connect_movies_hint": "Premi «Connetti e carica catalogo film» per iniziare.",
-        "connect_series_hint": "Premi «Connetti e carica catalogo serie» per iniziare.",
         "connecting": "Connessione a Xtream...",
         "category": "Categoria",
-        "category_series": "Categoria Serie",
-        "search_movies": "🔍 Cerca film",
+        "search_movies": "Cerca film",
         "search_movies_ph": "Es. Avatar, Batman, 2024...",
-        "search_series": "🔍 Cerca serie",
+        "search_series": "Cerca serie",
         "search_series_ph": "Es. Breaking Bad, The Office...",
         "movies_found": "{count} film trovati",
         "series_found": "{count} serie trovate",
-        "include_4k": "Includi versioni 4K",
         "include_4k_help": (
             "Se disattivato, le voci 4K/UHD/2160p vengono ignorate e tra i duplicati "
             "viene scelta automaticamente la migliore versione non 4K."
@@ -1354,16 +1329,16 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "quality_4k_excluded": "4K escluse",
         "available_qualities": "Qualità disponibili",
         "quality_line_selected": "✓ **{quality}** — {name} *(selezionata per il download)*",
-        "quality_line_suggested": "⭐ **{quality}** — {name} *(consigliata)*",
+        "quality_line_suggested": "**{quality}** — {name} *(consigliata)*",
         "quality_line_available": "○ {quality} — {name}",
         "quality_line_excluded": "○ {quality} — {name} *(4K disabilitato)*",
-        "quality_with_category": "{quality} · 📁 {category}",
+        "quality_with_category": "{quality} · {category}",
         "category_unknown": "Categoria sconosciuta",
-        "reanalyze_quality": "🔄 Rianalizza",
+        "reanalyze_quality": "Rianalizza",
         "select_version": "Versione da scaricare",
         "version_option": "{line} — {name}",
-        "version_option_suggested": "⭐ {line} — {name} *(consigliata)*",
-        "version_suggested": "⭐ {label} *(consigliata)*",
+        "version_option_suggested": "{line} — {name} *(consigliata)*",
+        "version_suggested": "{label} *(consigliata)*",
         "version_excluded_4k": "{label} *(4K disabilitato)*",
         "version_manual_override": "Hai scelto una versione diversa da quella consigliata.",
         "quality_probing": "Analisi qualità stream in corso (~2 s per versione)...",
@@ -1375,10 +1350,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "quality_with_id": "ID {stream_id} · {quality}",
         "quality_from_cache": "*(cache)*",
         "quality_unknown": "Sconosciuta",
-        "select_movie": "Seleziona Film",
-        "select_series": "Seleziona Serie",
         "destination": "Destinazione",
-        "download_movie": "🚀 Scarica Film",
+        "download_movie": "Scarica Film",
         "season": "Stagione",
         "seasons": "Stagioni",
         "seasons_help": (
@@ -1390,10 +1363,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "episodes_queued": (
             "{count} episodi da {n_seasons} stagioni, verranno scaricati in ordine."
         ),
-        "search_episode": "🔍 Cerca episodio",
+        "search_episode": "Cerca episodio",
         "search_episode_ph": "Es. pilota, E01, titolo episodio...",
         "episodes_to_download": "Episodi da scaricare",
-        "download_episodes": "🚀 Scarica Episodi Selezionati",
+        "download_episodes": "Scarica Episodi Selezionati",
         "select_one_episode": "Seleziona almeno un episodio.",
         "dest_movies": "Film",
         "dest_tv": "Serie TV",
@@ -1401,7 +1374,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "type_series": "Serie",
         "mode_manual_tag": "manuale",
         "mode_auto_tag": "automatico",
-        "strm_sync_title": "📂 Sincronizzazione libreria .strm (Jellyfin / Emby)",
         "strm_sync_help": (
             "Genera o aggiorna file `.strm` dal catalogo Xtream. "
             "Ogni file contiene l'URL dello stream — Jellyfin/Emby riproduce direttamente dal provider. "
@@ -1411,14 +1383,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "strm_load_categories": "Carica categorie",
         "strm_categories_loaded": "Caricate {vod} categorie film e {series} serie. Seleziona sotto, poi salva.",
         "strm_categories_load_failed": "Impossibile caricare le categorie dal provider. Controlla le credenziali e riprova.",
-        "strm_hidden_excluded": "Categorie nascoste escluse: {vod} film · {series} serie (gestisci nella sidebar)",
+        "strm_hidden_excluded": "Categorie nascoste escluse: {vod} film · {series} serie (gestisci in Impostazioni → Generali)",
         "strm_sync_movies": "Sincronizza film",
         "strm_sync_series": "Sincronizza serie TV",
-        "strm_paths_section": "Percorsi, aggiornamento e cleanup",
         "strm_movies_output": "Cartella output film",
-        "strm_duration_options": "Opzioni audit",
-        "strm_jf_push_options": "Opzioni push Jellyfin",
-        "strm_mismatch_options": "Opzioni risoluzione mismatch",
         "strm_series_output": "Cartella output serie",
         "strm_output_help": "Percorso nel container, es. /strm/movies",
         "strm_movie_categories": "Categorie film (vuoto = tutte le visibili)",
@@ -1442,7 +1410,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Quando il cleanup è attivo, salta le cancellazioni se questa scansione vede meno .strm attesi "
             "della percentuale scelta rispetto ai file già presenti. Protegge da risposte provider vuote o parziali."
         ),
-        "strm_tmdb_section": "Abbinamento TMDB (naming pulito per Jellyfin)",
         "strm_use_tmdb": "Abbina i titoli con TMDB",
         "strm_use_tmdb_help": (
             "Rinomina le cartelle in 'Titolo (Anno) [tmdbid-12345]'. Il primo giro è più lento "
@@ -1465,7 +1432,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Elimina anche .strm/.nfo fantasma già presenti. Se i dati stagione TMDB "
             "non sono disponibili, gli episodi vengono mantenuti."
         ),
-        "strm_schedule_section": "Sync programmata",
         "strm_schedule_enabled": "Abilita sync automatica",
         "strm_schedule_enabled_help": (
             "Esegue in background con le credenziali Xtream salvate e queste impostazioni."
@@ -1517,7 +1483,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "strm_exclude_terms_help": "Maiuscole/minuscole ignorate. Un titolo che contiene un termine viene saltato.",
         "strm_adult_terms": "Termini per adulti (uno per riga)",
         "strm_adult_terms_help": "Usati quando 'Escludi contenuti per adulti' è attivo. Modificabili.",
-        "strm_refresh_section": "Dopo la sync",
         "strm_convert_4k_only": "Scarica i film solo-4K e convertili in 1080p",
         "strm_convert_4k_only_help": (
             "Dopo la sync STRM, scarica i film che esistono solo in 4K (nessuna versione "
@@ -1535,11 +1500,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "strm_refresh_emby": "Aggiorna libreria Emby",
         "strm_refresh_jellyfin": "Aggiorna libreria Jellyfin",
-        "strm_refresh_disabled_hint": (
-            "Abilita Emby o Jellyfin nelle impostazioni del download automatico per aggiornare le librerie."
-        ),
-        "strm_save_settings": "💾 Salva impostazioni",
-        "strm_sync_now": "🚀 Sincronizza ora",
+        "strm_sync_now": "Sincronizza ora",
         "strm_settings_saved": "Impostazioni sync STRM salvate.",
         "strm_nothing_selected": "Seleziona almeno film o serie da sincronizzare.",
         "strm_already_running": "Una sincronizzazione è già in corso.",
@@ -1566,13 +1527,12 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "strm_duration_force_rescan_help": (
             "Cancella i risultati precedenti e sonda di nuovo tutti i film."
         ),
-        "strm_duration_audit_now": "🔍 Audit durata film",
-        "strm_duration_audit_stop": "⏹ Ferma audit",
+        "strm_duration_audit_now": "Audit durata film",
+        "strm_duration_audit_stop": "Ferma audit",
         "strm_duration_audit_stopped": "Richiesta di stop audit inviata.",
         "strm_duration_audit_not_running": "Nessun audit durata in esecuzione.",
         "strm_duration_audit_started": "Audit durata avviato in background.",
         "strm_duration_already_running": "Un audit durata è già in esecuzione.",
-        "strm_duration_need_tmdb": "Configura prima la TMDB API key nelle impostazioni STRM sync.",
         "strm_duration_status_title": "Stato audit durata",
         "strm_duration_metric_checked": "Salvati",
         "strm_duration_metric_skipped": "Saltati",
@@ -1607,7 +1567,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "strm_jf_movies_root_help": "Percorso nel container Jellyfin, es. /media/movies",
         "strm_jf_force_repush": "Forza re-invio di tutto",
         "strm_jf_force_repush_help": "Ignora i fingerprint già inviati e manda di nuovo tutti gli item.",
-        "strm_jf_push_now": "📤 Invia a Jellyfin",
+        "strm_jf_push_now": "Invia a Jellyfin",
         "strm_jf_push_started": "Push verso Jellyfin avviato.",
         "strm_jf_push_already_running": "Un push Jellyfin è già in esecuzione.",
         "strm_jf_push_status_title": "Stato push Jellyfin",
@@ -1625,7 +1585,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "strm_mismatch_resolve_limit": "Campione (0 = tutti)",
         "strm_mismatch_resolve_limit_help": "Analizza prima gli N mismatch con |delta| più grande.",
-        "strm_mismatch_resolve_now": "🔎 Analizza mismatch",
+        "strm_mismatch_resolve_now": "Analizza mismatch",
         "strm_mismatch_resolve_started": "Analisi mismatch avviata.",
         "strm_mismatch_resolve_already_running": "Analisi mismatch già in esecuzione.",
         "strm_mismatch_resolve_status_title": "Stato analisi mismatch",
@@ -1649,7 +1609,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "e reinvia i media info. Solo candidati ad alta confidenza (Pronto)."
         ),
         "strm_mismatch_apply_min_sim": "Similarità titolo minima per applicare",
-        "strm_mismatch_apply_now": "✍️ Applica retag pronti ({count})",
+        "strm_mismatch_apply_now": "Applica retag pronti ({count})",
         "strm_mismatch_apply_started": "Applicazione retag avviata.",
         "strm_mismatch_apply_already_running": "Applicazione retag già in corso.",
         "strm_mismatch_apply_status_title": "Stato applicazione",
@@ -1703,7 +1663,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "strm_sync_summary_removed_movies": ", {count} rimossi",
         "strm_sync_summary_removed_episodes": ", {count} episodi rimossi",
         "strm_log": "Log sync",
-        "strm_promote_title": "📦 Promuovi libreria test → cartella di lavoro",
+        "strm_promote_title": "Promuovi libreria test → cartella di lavoro",
         "strm_promote_help": (
             "Sposta gli .strm (e .nfo) generati da una cartella di test a quella di lavoro, "
             "mantenendo la struttura. La cache TMDB resta, quindi non si ricalcola nulla."
@@ -1712,10 +1672,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "strm_promote_src_series": "Cartella serie sorgente (test)",
         "strm_promote_dst": "Cartella film destinazione (lavoro)",
         "strm_promote_dst_series": "Cartella serie destinazione (lavoro)",
-        "strm_promote_button": "📦 Sposta test → lavoro",
+        "strm_promote_button": "Sposta test → lavoro",
         "strm_promote_same_path": "Sorgente e destinazione coincidono: {path}",
         "strm_promote_done": "Spostati {moved} file.",
-        "strm_recent_title": "Aggiunti di recente dopo sync STRM",
+        "strm_recent_title": "Aggiunti di recente",
         "strm_recent_help": (
             "Titoli ordinati per data del .strm più recente (più recenti in alto). "
             "Tabelle separate per film e serie."
@@ -1728,7 +1688,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "strm_recent_col_files": "File .strm",
         "strm_recent_empty_movies": "Nessuna cartella film trovata nel percorso STRM.",
         "strm_recent_empty_series": "Nessuna cartella serie trovata nel percorso STRM.",
-        "strm_complete_title": "Stagioni complete",
         "strm_complete_help": (
             "Fase 1: stagioni complete su disco con almeno una visione JF — storico cumulativo. "
             "Fase 2: solo stagioni con nuovi .strm creati; quando un nuovo episodio completa "
@@ -1765,6 +1724,87 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "strm_complete_col_first_seen": "Aggiunta all'elenco",
         "strm_complete_log": "Log analisi stagioni",
         "series_default": "Serie",
+        # Navigation, page headers and settings
+        "page_title": "Xtream",
+        "enter_creds": "Inserisci le credenziali Xtream in Impostazioni → Connessioni per iniziare.",
+        "nav_home": "Home",
+        "nav_catalog": "Catalogo",
+        "nav_library": "Libreria",
+        "nav_automation": "Automazioni",
+        "nav_settings": "Impostazioni",
+        "nav_sync": "Sincronizzazione",
+        "nav_seasons": "Stagioni complete",
+        "nav_local_movies": "Film locali",
+        "nav_durations": "Controllo durate",
+        "nav_auto_download": "Download automatico",
+        "nav_assist": "Intro e sottotitoli",
+        "nav_request_subtitles": "Richiedi sottotitoli",
+        "nav_connections": "Connessioni",
+        "nav_general": "Generali",
+        "nav_proxy": "Proxy di riproduzione",
+        "nav_maintenance": "Manutenzione",
+        "options": "Opzioni",
+        "save_options": "Salva opzioni",
+        "btn_save_plain": "Salva",
+        "test_connection": "Prova connessione",
+        "how_it_works": "Come funziona",
+        "open_connections": "Apri Connessioni",
+        "open_home": "Apri Home",
+        "open_page": "Apri pagina",
+        "home_help": "Stato dei server, attività in corso e scelte che aspettano te.",
+        "home_activity": "Attività in corso",
+        "home_no_activity": "Nessuna attività in corso.",
+        "home_recent": "Ultimi arrivi nella libreria .strm",
+        "home_recent_empty": "Ancora nessun titolo. Avvia una sincronizzazione per riempire la libreria.",
+        "deletions_pending": "Serie o stagioni che aspettano una decisione nella Home: {count}",
+        "catalog_movies_help": "Scegli un titolo per selezionare la versione e scaricarlo.",
+        "catalog_series_help": "Scegli un titolo per selezionare stagioni ed episodi.",
+        "connect_movies": "Carica catalogo film",
+        "connect_series": "Carica catalogo serie",
+        "connect_movies_hint": "Il catalogo film non è ancora stato caricato.",
+        "connect_series_hint": "Il catalogo serie non è ancora stato caricato.",
+        "back_to_catalog": "Torna al catalogo",
+        "page_prev": "Precedente",
+        "page_next": "Successiva",
+        "page_of": "Pagina {page} di {pages}",
+        "strm_sync_title": "Sincronizzazione libreria",
+        "strm_sync_sub": "Crea e aggiorna i file .strm letti dai tuoi media server.",
+        "strm_tab_content": "Contenuti",
+        "strm_tab_paths": "Cartelle e pulizia",
+        "strm_tab_tmdb": "Abbinamento TMDB",
+        "strm_tab_schedule": "Orari",
+        "strm_tab_after": "Dopo la sincronizzazione",
+        "allow_4k_library": "4K nella libreria .strm",
+        "allow_4k_downloads": "4K nei download",
+        "tmdb_key_missing": "L'abbinamento TMDB richiede una API key.",
+        "strm_duration_need_tmdb": "Inserisci prima la TMDB API key in Impostazioni → Connessioni.",
+        "strm_refresh_disabled_hint": "Abilita Emby o Jellyfin in Impostazioni → Connessioni per aggiornare le librerie.",
+        "strm_complete_sub": "Stagioni con tutti gli episodi disponibili, aggiornate su richiesta.",
+        "local_movies_sub": "Libera spazio eliminando i file locali e ripristinando il loro .strm.",
+        "durations_help": "Trova i film abbinati al titolo sbagliato, correggili e invia i dati a Jellyfin.",
+        "durations_step_audit": "1. Controllo",
+        "durations_step_fix": "2. Correzione",
+        "durations_step_push": "3. Invio a Jellyfin",
+        "auto_download_title": "Download automatico",
+        "auto_download_sub": "Scarica gli episodi successivi mentre guardi una serie.",
+        "auto_tab_main": "Download",
+        "auto_tab_prefetch": "Buffer di riproduzione",
+        "auto_tab_cleanup": "Dopo la visione",
+        "assist_title": "Intro e sottotitoli",
+        "assist_sub": "Salto intro e sottotitoli automatici per ciò che stai guardando.",
+        "assist_need_media_server": "Abilita prima Jellyfin, Emby o Silo in Impostazioni → Connessioni.",
+        "subs_menu_title": "Richiedi sottotitoli",
+        "subs_need_creds": "Imposta prima username e password OpenSubtitles in Impostazioni → Connessioni.",
+        "subs_no_servers": "Nessun server è abilitato. Attiva Silo, Jellyfin o Emby in Impostazioni → Connessioni.",
+        "connections_help": "Account, server e chiavi. Ogni scheda si salva separatamente.",
+        "connection_saved": "Connessione salvata.",
+        "xtream_session_only": "Credenziali valide solo per questa sessione: le attività in background non possono usarle.",
+        "remember_creds_help": "I download in background e le sincronizzazioni programmate richiedono credenziali salvate.",
+        "general_help": "Lingua, qualità dei download e categorie del catalogo.",
+        "proxy_help": "Serve film ed episodi .strm attraverso questo programma.",
+        "proxy_saved": "Impostazioni del proxy salvate.",
+        "maintenance_help": "Operazioni occasionali sulla libreria e su questa sessione.",
+        "unlock_ui_done": "Download in sospeso annullato. Il catalogo verrà ricaricato.",
     },
 }
 
@@ -1813,5 +1853,11 @@ def render_lang_selector() -> None:
     labels = [SUPPORTED_LANGS[c] for c in codes]
     current = get_lang()
     index = codes.index(current) if current in codes else 0
-    choice = st.sidebar.selectbox(t("lang_label"), labels, index=index, key="ui_lang_select")
-    st.session_state["ui_lang"] = codes[labels.index(choice)]
+
+    # Applied before the rerun, so the navigation is already in the new language.
+    def _apply() -> None:
+        st.session_state["ui_lang"] = codes[labels.index(st.session_state["ui_lang_select"])]
+
+    st.selectbox(
+        t("lang_label"), labels, index=index, key="ui_lang_select", on_change=_apply, width=320
+    )

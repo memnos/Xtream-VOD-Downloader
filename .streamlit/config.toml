@@ -2,6 +2,9 @@
 fileWatcherType = "none"
 headless = true
 
+[client]
+toolbarMode = "viewer"
+
 [browser]
 gatherUsageStats = false
 
@@ -9,42 +12,37 @@ gatherUsageStats = false
 fastReruns = false
 
 [theme]
-base = "light"
-primaryColor = "#4f46e5"
-backgroundColor = "#f3f5fb"
-secondaryBackgroundColor = "#ffffff"
-textColor = "#1c2233"
-linkColor = "#4338ca"
-borderColor = "#e1e6f2"
-codeBackgroundColor = "#eef1f8"
-codeTextColor = "#1c2233"
+base = "dark"
+primaryColor = "#7a6bf5"
+backgroundColor = "#0f121a"
+secondaryBackgroundColor = "#1c2130"
+textColor = "#e8ebf4"
+linkColor = "#b3a9ff"
+borderColor = "#2b3145"
+codeBackgroundColor = "#161a25"
+codeTextColor = "#d5daea"
 baseRadius = "12px"
 buttonRadius = "10px"
 showWidgetBorder = true
 showSidebarBorder = false
 baseFontSize = 16
 baseFontWeight = 400
-headingFontWeights = [700, 650, 600, 600, 500, 500]
+headingFontWeights = [700, 600, 600, 600, 500, 500]
 linkUnderline = false
 font = "Outfit:https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap"
 headingFont = "Outfit:https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&display=swap"
-redColor = "#e11d48"
-orangeColor = "#ea580c"
-yellowColor = "#d97706"
-greenColor = "#059669"
-blueColor = "#2563eb"
-violetColor = "#7c3aed"
-grayColor = "#64748b"
-chartCategoricalColors = ["#4f46e5", "#ff7a59", "#0ea5e9", "#059669", "#d97706", "#e11d48", "#7c3aed"]
-dataframeBorderColor = "#e1e6f2"
-dataframeHeaderBackgroundColor = "#eef1fb"
+redColor = "#fb7185"
+orangeColor = "#fb923c"
+yellowColor = "#fbbf24"
+greenColor = "#34d399"
+blueColor = "#60a5fa"
+violetColor = "#a78bfa"
+grayColor = "#94a3b8"
+dataframeBorderColor = "#2b3145"
+dataframeHeaderBackgroundColor = "#1c2130"
 
 [theme.sidebar]
-backgroundColor = "#161b2e"
-secondaryBackgroundColor = "#222844"
-textColor = "#eef1fb"
-primaryColor = "#ff7a59"
-borderColor = "#343c5c"
-linkColor = "#c4b5fd"
-codeBackgroundColor = "#222844"
-codeTextColor = "#eef1fb"
+backgroundColor = "#0a0c12"
+secondaryBackgroundColor = "#1a1f2d"
+textColor = "#d5daea"
+borderColor = "#232838"
