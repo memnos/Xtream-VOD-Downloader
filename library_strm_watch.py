@@ -147,6 +147,29 @@ def relative_library_dir(path: str) -> tuple[str, str] | None:
     return None
 
 
+def nearest_library_dir(path: str) -> str | None:
+    """Closest folder of this path that still exists on either library side.
+
+    Local files and .strm share one folder in the media server, so a folder
+    gone from the download side can still be there on the .strm side.
+    """
+    real = os.path.realpath(path)
+    for kind, attr in _LIBRARY_ROOTS:
+        base = _root_path(attr)
+        if not real.startswith(base + os.sep):
+            continue
+        relative = os.path.relpath(real, base)
+        roots = [_root_path(name) for other, name in _LIBRARY_ROOTS if other == kind]
+        while relative not in ("", "."):
+            for root in roots:
+                candidate = os.path.join(root, relative)
+                if os.path.isdir(candidate):
+                    return candidate
+            relative = os.path.dirname(relative)
+        return None
+    return None
+
+
 def silo_scan_path(kind: str, relative: str, libraries: list[dict]) -> str | None:
     """Map a library-relative directory onto the path Silo has configured."""
     want = "movie" if kind == "movies" else "series"

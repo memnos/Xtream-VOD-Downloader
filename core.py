@@ -1860,6 +1860,9 @@ def delete_movie_local_and_restore_strm(
         result["notify"] = notify_media_servers_after_local_download(
             target_strm, deleted_paths=removed
         )
+        result["notify"] += request_silo_rescan_after_local_delete(
+            [target_strm], removed
+        )
     return result
 
 
@@ -2233,6 +2236,31 @@ def _request_silo_rescan_after_download(
 
         strm_paths = [p for p in deleted_paths if p.lower().endswith(".strm")]
         result = request_silo_rescan([local_path, *strm_paths])
+    except Exception as exc:  # noqa: BLE001
+        return [f"silo:error:{exc}"]
+    if result["failed"]:
+        return [f"silo:failed={result['failed']}"]
+    requested = result["folders"] + result["libraries"]
+    return [f"silo:ok scans={requested}"] if requested else []
+
+
+def request_silo_rescan_after_local_delete(
+    strm_paths: list[str], deleted_paths: list[str]
+) -> list[str]:
+    """Point Silo back at the .strm. A Silo error never fails the deletion."""
+    try:
+        from library_strm_watch import nearest_library_dir, request_silo_rescan
+
+        folders: list[str] = []
+        videos = [
+            p for p in deleted_paths if os.path.splitext(p)[1].lower() in VIDEO_EXTENSIONS
+        ]
+        for path in [*strm_paths, *videos]:
+            # A title with no folder left still needs a scan, to drop the old file.
+            folder = nearest_library_dir(path) or path
+            if folder not in folders:
+                folders.append(folder)
+        result = request_silo_rescan(folders)
     except Exception as exc:  # noqa: BLE001
         return [f"silo:error:{exc}"]
     if result["failed"]:
