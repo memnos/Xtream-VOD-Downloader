@@ -195,6 +195,78 @@ class SiloClientMappingTest(unittest.TestCase):
         file_path.assert_not_called()
         get_name.assert_not_called()
 
+    def test_last_played_episode_uses_highest_watched_season(self):
+        client = _client()
+
+        def collect(path, params=None, max_pages=5, **_kwargs):
+            del params, max_pages
+            if path.endswith("/seasons"):
+                return [
+                    {
+                        "season_number": 22,
+                        "user_data": {"watched_count": 24},
+                    },
+                    {
+                        "season_number": 23,
+                        "user_data": {"watched_count": 2},
+                    },
+                ]
+            if path.endswith("/seasons/23/episodes"):
+                return [
+                    {
+                        "episode_number": 1,
+                        "season_number": 23,
+                        "user_data": {"played": True},
+                    },
+                    {
+                        "episode_number": 2,
+                        "season_number": 23,
+                        "user_data": {"played": True},
+                    },
+                    {
+                        "episode_number": 3,
+                        "season_number": 23,
+                        "user_data": {"played": False},
+                    },
+                ]
+            if path.endswith("/seasons/22/episodes"):
+                raise AssertionError("older season should not be fetched")
+            return []
+
+        with patch.object(client, "_collect", side_effect=collect):
+            self.assertEqual(client.last_played_episode("series-tmdb-1416"), (23, 2))
+
+    def test_list_catalog_series_keeps_watched_count(self):
+        client = _client()
+
+        def collect(path, params=None, max_pages=5, **_kwargs):
+            self.assertEqual(path, "/api/v2/catalog")
+            self.assertEqual(params.get("type"), "series")
+            self.assertGreaterEqual(max_pages, 20)
+            return [
+                {
+                    "content_id": "series-tmdb-1416",
+                    "type": "series",
+                    "title": "Grey's Anatomy",
+                    "year": 2005,
+                    "user_state": {"watched_count": 462, "not_interested": True},
+                },
+                {
+                    "content_id": "series-tmdb-76773",
+                    "type": "series",
+                    "title": "Station 19",
+                    "year": 2018,
+                    "user_state": {"watched_count": 0},
+                },
+            ]
+
+        with patch.object(client, "_collect", side_effect=collect):
+            rows = client.list_catalog_series()
+        self.assertEqual(rows[0]["watched_count"], 462)
+        self.assertTrue(rows[0]["not_interested"])
+        self.assertEqual(rows[1]["watched_count"], 0)
+        self.assertFalse(rows[1]["not_interested"])
+
     def test_search_series_uses_catalog_browse(self):
         client = _client()
 

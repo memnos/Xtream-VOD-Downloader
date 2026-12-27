@@ -2224,6 +2224,23 @@ def notify_media_servers_after_local_download(
     return notes
 
 
+def _request_silo_rescan_after_download(
+    local_path: str, deleted_paths: list[str]
+) -> list[str]:
+    """Point Silo at the new local file. A Silo error never fails the download."""
+    try:
+        from library_strm_watch import request_silo_rescan
+
+        strm_paths = [p for p in deleted_paths if p.lower().endswith(".strm")]
+        result = request_silo_rescan([local_path, *strm_paths])
+    except Exception as exc:  # noqa: BLE001
+        return [f"silo:error:{exc}"]
+    if result["failed"]:
+        return [f"silo:failed={result['failed']}"]
+    requested = result["folders"] + result["libraries"]
+    return [f"silo:ok scans={requested}"] if requested else []
+
+
 def finalize_after_local_download(
     local_path: str,
     *,
@@ -2232,7 +2249,7 @@ def finalize_after_local_download(
     notify: bool = True,
     allow_unmarked: bool = False,
 ) -> dict:
-    """Post-download cleanup: remove superseded .strm, align NFOs, notify JF/Emby."""
+    """Post-download cleanup: remove superseded .strm, align NFOs, notify JF/Emby/Silo."""
     deleted = delete_strm_after_local_download(
         local_path,
         strm_path=strm_path,
@@ -2247,6 +2264,7 @@ def finalize_after_local_download(
         notify_notes = notify_media_servers_after_local_download(
             local_path, deleted_paths=deleted_for_notify
         )
+        notify_notes += _request_silo_rescan_after_download(local_path, deleted)
     return {
         "deleted": deleted,
         "nfo": nfo,

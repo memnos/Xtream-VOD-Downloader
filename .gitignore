@@ -32,3 +32,6 @@ benchmark/
 
 # Cursor / editor
 .cursor/
+
+# Graphify output
+graphify-out/

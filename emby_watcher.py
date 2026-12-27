@@ -28,6 +28,7 @@ from core import (
     load_credentials,
     map_local_path_to_media_server,
     map_media_server_path_to_local,
+    normalize_title,
     playback_blocks_xtream_download,
     prepare_output_dir,
     read_strm_url,
@@ -49,6 +50,7 @@ from deletion import (
 )
 from continue_download import (
     continue_download_enabled,
+    refresh_watched_episodes,
     scan_and_enqueue_continue_downloads,
     take_pending_auto_downloads,
 )
@@ -895,12 +897,15 @@ class AutoDownloadWatcher:
 
         # Drain cross-process continue-download requests, then periodically rescan.
         if auto_dl:
+            self._drop_not_interested_downloads(sessions)
             self._drain_pending_continue_downloads()
+            self._drop_not_interested_downloads(sessions)
             if continue_download_enabled(config):
                 now = time.time()
                 if now - self._last_continue_scan >= self.CONTINUE_DOWNLOAD_SCAN_INTERVAL:
                     self._last_continue_scan = now
                     try:
+                        self._refresh_watched_episodes(sessions)
                         result = scan_and_enqueue_continue_downloads(config=config)
                         queued = int(result.get("queued") or 0)
                         found = int(result.get("episodes") or 0)
@@ -910,6 +915,7 @@ class AutoDownloadWatcher:
                                 f"({queued} in coda file)"
                             )
                         self._drain_pending_continue_downloads()
+                        self._drop_not_interested_downloads(sessions)
                     except Exception as exc:
                         self._log(f"Scan continue-download: {exc}")
 
@@ -1039,14 +1045,20 @@ class AutoDownloadWatcher:
             item = self._queue.pop(0)
 
         dest_root = str(config.get("series_dest", ""))
-        prepared = self._prepare_download(
-            item,
-            dest_root,
-            host,
-            xtream_user,
-            xtream_pw,
-            allow_4k=bool(config.get("allow_4k")),
-        )
+        try:
+            prepared = self._prepare_download(
+                item,
+                dest_root,
+                host,
+                xtream_user,
+                xtream_pw,
+                allow_4k=bool(config.get("allow_4k")),
+            )
+        except Exception:
+            # A timeout must not drop the episode: the next tick can retry it.
+            with self._lock:
+                self._queue.insert(0, item)
+            raise
         if prepared:
             self._start_download_thread(prepared)
 
@@ -2317,6 +2329,82 @@ class AutoDownloadWatcher:
             self._log(f"Stagione completata: in attesa conferma eliminazione per {label}")
             with self._lock:
                 self._status.last_action = f"Stagione completata: {label}"
+
+    def _refresh_watched_episodes(self, sessions: list[MediaSession]) -> None:
+        """Persist Silo's last watched episode so the continue scan can resume strm-only series."""
+        for session in sessions:
+            if session.server_id != "silo":
+                continue
+            try:
+                result = refresh_watched_episodes(session.client)
+            except Exception as exc:
+                self._log(f"Ultimi episodi visti (Silo): {exc}")
+                return
+            if result.get("skipped"):
+                return
+            count = int(result.get("series") or 0)
+            if count != getattr(self, "_watched_series_count", None):
+                self._watched_series_count = count
+                self._log(f"Ultimi episodi visti (Silo): {count} serie")
+            return
+
+    def _drop_not_interested_downloads(self, sessions: list[MediaSession]) -> None:
+        """Remove queued episodes of series marked Non mi interessa on Silo."""
+        client = None
+        for session in sessions:
+            if session.server_id == "silo" and hasattr(session.client, "list_not_interested_series"):
+                client = session.client
+                break
+        if client is None:
+            return
+        try:
+            marks = client.list_not_interested_series()
+        except Exception as exc:
+            self._log(f"Non mi interessa (Silo): {exc}")
+            return
+        marked_tmdb: set[int] = set()
+        marked_titles: set[str] = set()
+        for row in marks:
+            if not isinstance(row, dict):
+                continue
+            content_id = str(row.get("content_id") or "")
+            tmdb = None
+            if "tmdb-" in content_id:
+                try:
+                    tmdb = int(content_id.rsplit("tmdb-", 1)[-1])
+                except ValueError:
+                    tmdb = None
+            if tmdb:
+                marked_tmdb.add(tmdb)
+            title = normalize_title(str(row.get("title") or ""))
+            if title:
+                marked_titles.add(title)
+        if not marked_tmdb and not marked_titles:
+            return
+        removed = 0
+        with self._lock:
+            kept: list[QueueItem] = []
+            for item in self._queue:
+                blob = f"{item.series_name} {item.strm_path}"
+                tmdb = None
+                if "tmdbid-" in blob:
+                    try:
+                        tmdb = int(blob.split("tmdbid-", 1)[1].split("]", 1)[0])
+                    except (IndexError, ValueError):
+                        tmdb = None
+                blocked = (tmdb in marked_tmdb) or (
+                    normalize_title(item.series_name) in marked_titles
+                )
+                if not blocked:
+                    kept.append(item)
+                    continue
+                self._queued_keys.discard(
+                    f"{item.series_name}:{item.season}:{item.episode}"
+                )
+                removed += 1
+            self._queue = kept
+        if removed:
+            self._log(f"Non mi interessa: tolti {removed} episodi dalla coda")
 
     def _drain_pending_continue_downloads(self) -> int:
         pending = take_pending_auto_downloads()

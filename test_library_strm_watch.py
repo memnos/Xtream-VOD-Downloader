@@ -3,10 +3,13 @@ import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 
+import requests
+
 import core
 from core import clear_folder_match_cache
 
 import library_strm_watch
+from silo_client import SiloClient
 from library_strm_watch import (
     cleanup_superseded_strm,
     relative_library_dir,
@@ -189,6 +192,105 @@ class LibraryStrmWatchTest(unittest.TestCase):
                 strm = os.path.join(tmp, "strm", title, f"{title}.strm")
                 library_strm_watch.request_silo_rescan([local, strm])
         client.request_scan.assert_called_once_with(f"/mnt/union/Movies/{title}")
+
+    def _rescan_series(self, client, count):
+        client.list_libraries.return_value = [
+            {"id": "2", "type": "series", "enabled": True, "paths": ["/mnt/union/Tv"]}
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            folders = [os.path.join(tmp, "strm", f"Show {n}") for n in range(count)]
+            for folder in folders:
+                os.makedirs(folder)
+            with patch.object(
+                core, "STRM_OUTPUT_SERIES_PATH", os.path.join(tmp, "strm")
+            ), patch.object(library_strm_watch, "_silo_client", return_value=client):
+                return library_strm_watch.request_silo_rescan(folders)
+
+    def _finalize_episode(self, client):
+        client.list_libraries.return_value = [
+            {"id": "2", "type": "series", "enabled": True, "paths": ["/mnt/union/Tv"]}
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            tv, strm_root = os.path.join(tmp, "tv"), os.path.join(tmp, "strm")
+            show = "Teheran (2020) [tmdbid-1]"
+            for root in (tv, strm_root):
+                os.makedirs(os.path.join(root, show, "Season 03"))
+            local = os.path.join(tv, show, "Season 03", "Teheran - S03E01 [LOCAL].mp4")
+            strm = os.path.join(strm_root, show, "Season 03", "Teheran - S03E01.strm")
+            for path in (local, strm):
+                with open(path, "wb") as handle:
+                    handle.write(b"x")
+            with patch.object(core, "DOWNLOAD_TV_PATH", tv), patch.object(
+                core, "STRM_OUTPUT_SERIES_PATH", strm_root
+            ), patch.object(
+                core, "notify_media_servers_after_local_download", return_value=[]
+            ), patch.object(library_strm_watch, "_silo_client", return_value=client):
+                result = core.finalize_after_local_download(local, strm_path=strm)
+            self.assertFalse(os.path.exists(strm))
+            self.assertTrue(os.path.exists(local))
+        return result
+
+    def test_finished_download_asks_silo_to_scan_the_season(self):
+        client = MagicMock()
+        result = self._finalize_episode(client)
+        client.request_scan.assert_called_once_with(
+            "/mnt/union/Tv/Teheran (2020) [tmdbid-1]/Season 03"
+        )
+        self.assertEqual(result["notify"], ["silo:ok scans=1"])
+
+    def test_silo_error_does_not_fail_the_download(self):
+        client = MagicMock()
+        client.request_scan.side_effect = RuntimeError("down")
+        self.assertEqual(self._finalize_episode(client)["notify"], ["silo:failed=1"])
+
+    def test_few_folders_are_scanned_one_by_one(self):
+        client = MagicMock()
+        result = self._rescan_series(client, library_strm_watch.MAX_FOLDER_SCANS)
+        self.assertEqual(
+            client.request_scan.call_count, library_strm_watch.MAX_FOLDER_SCANS
+        )
+        client.request_library_scan.assert_not_called()
+        self.assertEqual(result["failed"], 0)
+
+    def test_many_folders_become_one_library_scan(self):
+        client = MagicMock()
+        result = self._rescan_series(client, library_strm_watch.MAX_FOLDER_SCANS + 1)
+        client.request_scan.assert_not_called()
+        client.request_library_scan.assert_called_once_with("2")
+        self.assertEqual(result, {"folders": 0, "libraries": 1, "failed": 0})
+
+    def test_rate_limited_folder_falls_back_to_library_scan(self):
+        client = MagicMock()
+        refused = requests.HTTPError("429", response=MagicMock(status_code=429))
+        client.request_scan.side_effect = [None, refused]
+        result = self._rescan_series(client, 5)
+        self.assertEqual(client.request_scan.call_count, 2)
+        client.request_library_scan.assert_called_once_with("2")
+        self.assertEqual(result, {"folders": 1, "libraries": 1, "failed": 0})
+
+    def test_other_errors_do_not_stop_the_remaining_folders(self):
+        client = MagicMock()
+        client.request_scan.side_effect = [RuntimeError("no"), None, None]
+        result = self._rescan_series(client, 3)
+        client.request_library_scan.assert_not_called()
+        self.assertEqual(result, {"folders": 2, "libraries": 0, "failed": 1})
+
+    def test_refused_library_scan_is_reported(self):
+        client = MagicMock()
+        client.request_library_scan.side_effect = RuntimeError("no")
+        result = self._rescan_series(client, 60)
+        self.assertEqual(result, {"folders": 0, "libraries": 0, "failed": 60})
+
+    def test_scan_post_is_repeated_after_429(self):
+        busy = MagicMock(status_code=429, headers={"Retry-After": "1"})
+        accepted = MagicMock(status_code=202, headers={}, content=b"")
+        client = SiloClient("http://silo.test", "k")
+        with patch("silo_client.requests.request", side_effect=[busy, accepted]) as req, patch(
+            "silo_client.time.sleep"
+        ):
+            client.request_library_scan("2")
+        self.assertEqual(req.call_count, 2)
+        self.assertEqual(req.call_args.kwargs["json"], {"library_id": "2"})
 
     def test_cleanup_ignores_video_outside_the_library(self):
         with tempfile.TemporaryDirectory() as tmp:
