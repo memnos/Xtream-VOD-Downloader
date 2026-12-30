@@ -11,7 +11,7 @@ if [ "$(id -u)" = "0" ]; then
   mkdir -p /app/.data /download/movies /download/tv
   chown "${PUID}:${PGID}" /app/.data /download/movies /download/tv 2>/dev/null || true
   chmod 777 /download/movies /download/tv 2>/dev/null || true
-  chmod 775 /app/.data 2>/dev/null || true
+  chmod 700 /app/.data 2>/dev/null || true
 fi
 
 python /app/watcher_daemon.py &

@@ -1,0 +1,32 @@
+# Palantreel, ready-made image. Start with: docker compose up -d
+# Then open http://localhost:8501 and follow the setup.
+name: palantreel
+
+services:
+  palantreel:
+    image: ghcr.io/memnos/palantreel:${PALANTREEL_VERSION:-latest}
+    container_name: palantreel
+    # The host network lets Palantreel reach a media server on this computer, and your
+    # players reach the proxy. If your Docker has no host network, delete the next line
+    # and uncomment "ports".
+    network_mode: host
+    # ports:
+    #   - "8501:8501"
+    #   - "8510:8510"
+    volumes:
+      - ./data:/app/.data
+      - ${MOVIES_PATH:-./downloads/movies}:/download/movies
+      - ${TV_PATH:-./downloads/tv}:/download/tv
+      - ${STRM_MOVIES_PATH:-./strm/movies}:/strm/movies
+      - ${STRM_SERIES_PATH:-./strm/series}:/strm/series
+    environment:
+      TZ: ${TZ:-UTC}
+      # User and group that own the files (on Linux: id -u, id -g)
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      UI_LANG: ${UI_LANG:-en}
+      STRM_MOVIES_PATH: /strm/movies
+      STRM_SERIES_PATH: /strm/series
+      STRM_OUTPUT_MOVIES_PATH: /strm/movies
+      STRM_OUTPUT_SERIES_PATH: /strm/series
+    restart: unless-stopped

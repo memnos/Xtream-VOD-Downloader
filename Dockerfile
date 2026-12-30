@@ -38,4 +38,6 @@ RUN chmod +x /app/entrypoint.sh
 
 EXPOSE 8501 8510
 
+HEALTHCHECK --interval=60s --timeout=10s --start-period=40s CMD python -c "import urllib.request as u; [u.urlopen(a, timeout=4) for a in ('http://127.0.0.1:8501/_stcore/health', 'http://127.0.0.1:8510/health')]"
+
 ENTRYPOINT ["/app/entrypoint.sh"]

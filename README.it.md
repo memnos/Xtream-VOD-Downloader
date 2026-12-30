@@ -56,26 +56,34 @@ Le opzioni di una sola funzione stanno nel pannello **Opzioni** della sua pagina
 
 ## Avvio rapido (Docker)
 
-### 1. Clone
+Serve Docker con Compose, su un computer Intel/AMD o ARM.
+
+### 1. Scarica un file
 
 ```bash
-git clone https://github.com/memnos/Palantreel.git
-cd Palantreel
+mkdir palantreel && cd palantreel
+curl -LO https://github.com/memnos/Palantreel/releases/latest/download/docker-compose.yml
 ```
 
-### 2. Percorsi
+### 2. Scegli le cartelle (facoltativo)
+
+Senza modifiche resta tutto in questa cartella. Per usarne altre, scrivile in un file chiamato `.env` accanto a `docker-compose.yml`:
 
 ```bash
-cp .env.example .env
-mkdir -p downloads/movies downloads/tv .data
+TZ=Europe/Rome
+PUID=1000
+PGID=1000
+UI_LANG=it
+MOVIES_PATH=/percorso/film
+TV_PATH=/percorso/serie
+STRM_MOVIES_PATH=/percorso/strm/film
+STRM_SERIES_PATH=/percorso/strm/serie
 ```
 
-Modifica `.env` per cartelle personalizzate, `UI_LANG=it` e `TMDB_LANGUAGE=it-IT`.
-
-### 3. Avvio
+### 3. Avvia
 
 ```bash
-docker compose up -d --build
+docker compose up -d
 ```
 
 Apri **http://localhost:8501**
@@ -99,17 +107,24 @@ La **Home** mostra un punto verde quando un server è abilitato, configurato, il
 > **Media server su altro PC:** usa l'IP LAN, es. `http://192.168.1.10:8096`.  
 > Emby e Jellyfin spesso usano porte diverse — imposta l'URL corretto per ciascuno.
 
-### Aggiornamento da versioni precedenti
-
-Le configurazioni con il vecchio campo `media_server` vengono migrate automaticamente all'avvio. Se usavi solo Jellyfin, le credenziali passano alla sezione Jellyfin; chi usava solo Emby mantiene Emby attivo.
-
-Dopo aver scaricato il codice aggiornato, ricostruisci il container:
+### Aggiornamento
 
 ```bash
+docker compose pull && docker compose up -d
+```
+
+Ricarica la pagina con Ctrl+F5. Le novità sono in [CHANGELOG.md](CHANGELOG.md). Per restare su una versione, aggiungi per esempio `PALANTREEL_VERSION=3.5.0` a `.env`.
+
+### Costruirlo dal codice sorgente
+
+```bash
+git clone https://github.com/memnos/Palantreel.git
+cd Palantreel
+cp .env.example .env
 docker compose up -d --build
 ```
 
-Ricarica la pagina con Ctrl+F5 e controlla il numero di build nella barra laterale.
+Qui il container si chiama `xtream-downloader` e i dati stanno in `.data`. Dopo un `git pull`, ripeti l'ultimo comando.
 
 ---
 
@@ -181,7 +196,7 @@ Vedi `.env.example` per i percorsi Docker.
 ## Sicurezza
 
 - **Non esporre le porte 8501 e 8510 su internet.** Per usarle da fuori serve una VPN, per esempio Tailscale.
-- L'interfaccia web non ha password finché non la imposti nella configurazione iniziale o in **Impostazioni → Generali** (`UI_PASSWORD` in `.env` ha la precedenza). Viene salvato solo un hash. Se la dimentichi, scrivi `"password": ""` in `.data/app_settings.json`. Viaggia in chiaro, quindi protegge solo dalle altre persone in rete.
+- L'interfaccia web non ha password finché non la imposti nella configurazione iniziale o in **Impostazioni → Generali** (`UI_PASSWORD` in `.env` ha la precedenza). Viene salvato solo un hash. Se la dimentichi, scrivi `"password": ""` in `app_settings.json`, nella cartella dei dati. Viaggia in chiaro, quindi protegge solo dalle altre persone in rete.
 - Il proxy di riproduzione non chiede mai una password, perché i player non saprebbero rispondere: chi raggiunge la porta 8510 può riprodurre la tua libreria.
 - Non pubblicare mai `.data/`, `.env` o credenziali vere.
 

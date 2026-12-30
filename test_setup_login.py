@@ -84,6 +84,20 @@ class LoginTest(_Base):
         self.assertFalse(app.title)
 
 
+class DataPermissionsTest(unittest.TestCase):
+    def test_only_the_owner_reads_the_data_folder(self):
+        with tempfile.TemporaryDirectory() as root:
+            data, media = os.path.join(root, "data"), os.path.join(root, "data-media")
+            os.makedirs(media)
+            path = os.path.join(data, "xtream_credentials.json")
+            with patch.object(core, "DATA_DIR", data):
+                core._save_json_file(path, {})
+                core._apply_path_permissions(media, os.getuid(), os.getgid())
+            mode = lambda p: os.stat(p).st_mode & 0o777
+            self.assertEqual((mode(data), mode(path)), (0o700, 0o600))
+            self.assertEqual(mode(media), core.DIR_MODE)
+
+
 class SetupTest(_Base):
     def test_existing_installs_never_see_it(self):
         core.save_credentials("http://x", "u", "p")
