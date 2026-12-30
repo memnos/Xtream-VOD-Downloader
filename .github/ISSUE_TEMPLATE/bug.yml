@@ -26,7 +26,7 @@ body:
     attributes:
       label: Media server
       multiple: true
-      options: [Silo, Jellyfin, Emby, None]
+      options: [Silo, Jellyfin, Emby, No media server]
     validations:
       required: true
   - type: dropdown
