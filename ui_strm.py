@@ -5,6 +5,7 @@ from datetime import timedelta
 
 import streamlit as st
 
+from audio_language import AUDIO_LANGUAGES
 from core import (
     STRM_OUTPUT_MOVIES_PATH,
     STRM_OUTPUT_SERIES_PATH,
@@ -551,6 +552,14 @@ def render_strm_sync_section(host: str, user: str, pw: str) -> None:
             value=saved.get("hold_cam", True),
             help=t("strm_hold_cam_help"),
         )
+        audio_options = ["", *AUDIO_LANGUAGES]
+        require_audio_language = st.selectbox(
+            t("strm_audio_language"),
+            audio_options,
+            index=audio_options.index(saved.get("require_audio_language") or ""),
+            format_func=lambda code: AUDIO_LANGUAGES[code][0] if code else t("strm_audio_language_any"),
+            help=t("strm_audio_language_help"),
+        )
         exclude_terms_text = st.text_area(
             t("strm_exclude_terms"),
             value="\n".join(saved.get("exclude_terms", [])),
@@ -802,6 +811,7 @@ def render_strm_sync_section(host: str, user: str, pw: str) -> None:
         "tmdb_rate_limit": int(tmdb_rate_limit),
         "exclude_adult": exclude_adult,
         "hold_cam": hold_cam,
+        "require_audio_language": require_audio_language,
         "exclude_terms": _parse_terms(exclude_terms_text),
         "adult_terms": _parse_terms(adult_terms_text),
         "schedule_enabled": schedule_enabled,

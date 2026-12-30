@@ -18,6 +18,7 @@ from urllib.parse import quote, urlparse
 
 import requests
 
+from audio_language import media_has_audio_language
 from cam_filter import (
     check_movie,
     clear_pending,
@@ -896,8 +897,8 @@ def _sync_movie_item(
     'held' means the movie looks like a cinema recording and waits for the user.
     'rejected' means the existing .strm already points at this stream and the
     panel answered 401/403/404/410. The proxy registry is left unchanged.
-    'no_italian' means a new stream has audio tags that exclude Italian, so
-    the .strm is not written.
+    'no_italian' means the audio tags of a new stream exclude the required
+    language (option require_audio_language), so the .strm is not written.
     """
     name = str(item.get("name") or "").strip()
     stream_id = item.get("stream_id")
@@ -1001,7 +1002,7 @@ def _sync_movie_item(
         media = probe_stream_media_info(remote_url, timeout=45)
         if media is None or float(media.get("duration") or 0) <= 0:
             return "probe_failed", strm_path
-        if _stream_lacks_italian_audio(media):
+        if media_has_audio_language(media, config.get("require_audio_language") or "") is False:
             return "no_italian", strm_path
         if config.get("hold_cam", True) and check_movie(
             item, media, strm_path, tmdb_client
@@ -1011,17 +1012,6 @@ def _sync_movie_item(
     if write_strm(strm_path, url):
         return "created", strm_path
     return "skipped", strm_path
-
-
-def _stream_lacks_italian_audio(media: dict) -> bool:
-    """True only when audio language tags conclusively exclude Italian.
-
-    Missing or unknown tags still allow the strm. The next daily sync probes
-    the same catalog item again, so a later Italian track is picked up.
-    """
-    from strm_duration_audit import media_has_italian_audio
-
-    return media_has_italian_audio(media) is False
 
 
 def forced_subtitle_paths(
@@ -1071,7 +1061,7 @@ def _sync_movie_version_group(
     is False. When update_existing is on and the URL already in the file is
     explicitly rejected, later versions are tried; if none play, the result is
     'unavailable' so the caller can remove the file. A new stream whose audio
-    tags exclude Italian is not written; if that is all that remains, the
+    tags exclude the required language is not written; if that is all that remains, the
     result is 'no_italian'.
     """
     from discarded_movie_streams import (
@@ -2270,7 +2260,7 @@ def run_strm_sync(host: str, user: str, password: str, config: dict | None = Non
                 _append_log(
                     status,
                     (
-                        f"Movies left for the next sync, no Italian audio: "
+                        f"Movies left for the next sync, required audio language missing: "
                         f"{movies_no_italian}"
                     ),
                 )

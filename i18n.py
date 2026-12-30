@@ -368,7 +368,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "A new movie, or an updated movie that has no forced file, gets one when it exists. "
             "A new episode gets a forced subtitle when its .strm is created. "
             "If Italian forced is missing, English forced/foreign-parts are translated with DeepL Free. "
-            "A movie with no Italian audio is not written; the next sync adds it when Italian audio is there."
         ),
         "auto_subs_prefer_forced": "Prefer forced subtitles, else full",
         "auto_subs_prefer_forced_help": (
@@ -615,8 +614,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Probe failures are deleted only after batches of 100 probes, and only if the "
             "batch had successful probes (provider outage protection). Broken streams are "
             "discarded so sync will not recreate them unless the provider file changes; "
-            "other catalog versions are tried as replacements. Streams without Italian "
-            "audio (when language tags are conclusive) are removed; if a local file "
+            "other catalog versions are tried as replacements. Streams without the "
+            "required audio language, if you chose one in the sync options, are removed; if a local file "
             "exists, only the .strm and matching sidecars are deleted. Auto-pauses while Emby/Jellyfin "
             "is playing and resumes after 5 minutes idle. Probed media can later be "
             "pushed to Jellyfin."
@@ -860,6 +859,12 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "home_help": "Server status, running jobs and choices waiting for you.",
         "home_activity": "Running now",
         "home_no_activity": "Nothing is running.",
+        "strm_audio_language": "Required audio language",
+        "strm_audio_language_any": "Any",
+        "strm_audio_language_help": (
+            "New movies whose audio is tagged only in other languages are not added. The duration check "
+            "also removes the .strm of movies already in the library. Movies without a language tag are kept."
+        ),
         "strm_hold_cam": "Hold movies that look like a cinema recording or are below 1080p",
         "strm_hold_cam_help": (
             "Recent movies only. Compares the file date with the cinema and digital release dates on TMDB. "
@@ -1289,7 +1294,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Un film nuovo, o un film aggiornato senza forced, lo riceve se esiste. "
             "Un episodio nuovo lo riceve quando viene creato lo .strm. "
             "Se manca il forced italiano, traduce forced/foreign-parts inglesi con DeepL Free. "
-            "Un film senza audio italiano non viene scritto; il sync successivo lo aggiunge quando c'è l'audio italiano."
         ),
         "auto_subs_prefer_forced": "Preferisci i forced, altrimenti completi",
         "auto_subs_prefer_forced_help": (
@@ -1539,7 +1543,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "batch c’è almeno un successo (protezione da outage del provider). Gli stream "
             "rotti vengono scartati così il sync non li ricrea finché il file del provider "
             "non cambia; si provano altre versioni del catalogo come sostituto. Gli stream "
-            "senza audio italiano (se i tag lingua sono chiari) vengono rimossi; se esiste "
+            "senza la lingua audio richiesta, se l'hai scelta nelle opzioni di sincronizzazione, vengono rimossi; se esiste "
             "un file locale si cancellano solo .strm e sidecar abbinati. Si mette in pausa se Emby/Jellyfin "
             "sta riproducendo qualcosa e riprende dopo 5 minuti di idle. I dati sondati si "
             "possono poi inviare a Jellyfin."
@@ -1783,6 +1787,12 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "home_help": "Stato dei server, attività in corso e scelte che aspettano te.",
         "home_activity": "Attività in corso",
         "home_no_activity": "Nessuna attività in corso.",
+        "strm_audio_language": "Lingua audio richiesta",
+        "strm_audio_language_any": "Qualsiasi",
+        "strm_audio_language_help": (
+            "I film nuovi con audio indicato solo in altre lingue non vengono aggiunti. Il controllo durate "
+            "rimuove anche lo .strm di quelli già in libreria. I film senza indicazione della lingua restano."
+        ),
         "strm_hold_cam": "Metti in attesa i film che sembrano ripresi in sala o sotto 1080p",
         "strm_hold_cam_help": (
             "Solo film recenti. Confronta la data del file con le date di uscita al cinema e in digitale su TMDB. "
