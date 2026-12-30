@@ -857,6 +857,28 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "home_help": "Server status, running jobs and choices waiting for you.",
         "home_activity": "Running now",
         "home_no_activity": "Nothing is running.",
+        "strm_hold_cam": "Hold movies that look like a cinema recording or are below 1080p",
+        "strm_hold_cam_help": (
+            "Recent movies only. Compares the file date with the cinema and digital release dates on TMDB. "
+            "Held movies wait on Home for your decision. Titles labelled [CAM], [TS] or [MD] are always skipped."
+        ),
+        "cam_title": "Movies on hold",
+        "cam_help": (
+            "They may be cinema recordings or are below 1080p, so no .strm was written. "
+            "If the provider replaces the file, it is checked again at the next sync."
+        ),
+        "cam_none_pending": "Nothing to decide.",
+        "cam_unknown_date": "unknown",
+        "cam_reason_dates": "File made on {file}, in cinemas since {cinema}, digital release: {digital}.",
+        "cam_reason_low_res": "Resolution {width}x{height}, below 1080p.",
+        "cam_btn_frames": "Show frames",
+        "cam_btn_good": "It's good",
+        "cam_btn_cam": "It's a recording",
+        "cam_frames_loading": "Reading three frames...",
+        "cam_frames_failed": "No frame could be read. Try again later.",
+        "cam_frames_busy": "Something is playing. Try again when playback ends.",
+        "cam_approve_failed": "The .strm could not be written.",
+        "cam_rejected": "Rejected as recordings ({count})",
         "home_recent": "Latest in the .strm library",
         "home_recent_empty": "No titles yet. Run a sync to fill the library.",
         "deletions_pending": "Series or seasons waiting for a decision on Home: {count}",
@@ -1754,6 +1776,28 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "home_help": "Stato dei server, attività in corso e scelte che aspettano te.",
         "home_activity": "Attività in corso",
         "home_no_activity": "Nessuna attività in corso.",
+        "strm_hold_cam": "Metti in attesa i film che sembrano ripresi in sala o sotto 1080p",
+        "strm_hold_cam_help": (
+            "Solo film recenti. Confronta la data del file con le date di uscita al cinema e in digitale su TMDB. "
+            "I film in attesa compaiono nella Home, dove decidi tu. I titoli con [CAM], [TS] o [MD] sono sempre saltati."
+        ),
+        "cam_title": "Film in attesa",
+        "cam_help": (
+            "Potrebbero essere riprese in sala o sono sotto 1080p, quindi lo .strm non è stato scritto. "
+            "Se il fornitore sostituisce il file, viene ricontrollato alla sincronizzazione successiva."
+        ),
+        "cam_none_pending": "Nessuna decisione da prendere.",
+        "cam_unknown_date": "sconosciuta",
+        "cam_reason_dates": "File creato il {file}, al cinema dal {cinema}, uscita digitale: {digital}.",
+        "cam_reason_low_res": "Risoluzione {width}x{height}, sotto 1080p.",
+        "cam_btn_frames": "Mostra fotogrammi",
+        "cam_btn_good": "È buono",
+        "cam_btn_cam": "È una ripresa",
+        "cam_frames_loading": "Lettura di tre fotogrammi...",
+        "cam_frames_failed": "Nessun fotogramma letto. Riprova più tardi.",
+        "cam_frames_busy": "C'è una riproduzione in corso. Riprova quando finisce.",
+        "cam_approve_failed": "Non è stato possibile scrivere lo .strm.",
+        "cam_rejected": "Scartati come riprese ({count})",
         "home_recent": "Ultimi arrivi nella libreria .strm",
         "home_recent_empty": "Ancora nessun titolo. Avvia una sincronizzazione per riempire la libreria.",
         "deletions_pending": "Serie o stagioni che aspettano una decisione nella Home: {count}",

@@ -878,7 +878,8 @@ def probe_stream_media_info(url: str, timeout: int = 45) -> dict | None:
         (
             "stream=index,codec_type,codec_name,width,height,bit_rate,channels,"
             "sample_rate,avg_frame_rate,profile,level,pix_fmt:"
-            "stream_tags=language,title:"
+            "stream_tags=language,title,creation_time,_STATISTICS_WRITING_DATE_UTC:"
+            "format_tags=creation_time:"
             "format=duration,size,bit_rate,format_name"
         ),
         "-probesize",
@@ -914,6 +915,7 @@ def probe_stream_media_info(url: str, timeout: int = 45) -> dict | None:
     height = 0
     video_codec = ""
     video_bitrate = 0
+    created_at = str((fmt.get("tags") or {}).get("creation_time") or "")[:10]
     for stream in payload.get("streams") or []:
         if not isinstance(stream, dict):
             continue
@@ -927,6 +929,10 @@ def probe_stream_media_info(url: str, timeout: int = 45) -> dict | None:
         else:
             continue
         tags = stream.get("tags") or {}
+        if stream_type == "Video" and not created_at:
+            created_at = str(
+                tags.get("_STATISTICS_WRITING_DATE_UTC") or tags.get("creation_time") or ""
+            )[:10]
         entry = {
             "index": int(stream.get("index") or len(streams_out)),
             "type": stream_type,
@@ -968,6 +974,7 @@ def probe_stream_media_info(url: str, timeout: int = 45) -> dict | None:
         "height": height,
         "codec": video_codec,
         "streams": streams_out,
+        "created_at": created_at,
         "probed_at": time.time(),
     }
 
@@ -3243,6 +3250,7 @@ def default_strm_sync_config() -> dict:
         "tmdb_rate_limit": int(os.environ.get("TMDB_RATE_LIMIT", "40")),
         "exclude_terms": [],
         "exclude_adult": True,
+        "hold_cam": True,
         "adult_terms": list(DEFAULT_ADULT_TERMS),
         "schedule_enabled": False,
         "schedule_mode": "interval",
@@ -3275,6 +3283,7 @@ def load_strm_sync_config() -> dict:
         "use_tmdb",
         "filter_tmdb_episodes",
         "exclude_adult",
+        "hold_cam",
         "schedule_enabled",
         "audit_new_movies_on_sync",
         "push_new_movies_to_jellyfin",
@@ -3356,6 +3365,7 @@ def default_strm_sync_status() -> dict:
         "movies_skipped": 0,
         "movies_removed": 0,
         "movies_excluded": 0,
+        "movies_held": 0,
         "movies_unmatched": 0,
         "episodes_created": 0,
         "episodes_updated": 0,

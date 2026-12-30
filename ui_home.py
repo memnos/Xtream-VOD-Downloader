@@ -1,10 +1,12 @@
 """Home: what is connected, what is running, what needs a decision."""
 from __future__ import annotations
 
+import os
 from datetime import timedelta
 
 import streamlit as st
 
+import cam_filter
 from core import (
     STRM_OUTPUT_MOVIES_PATH,
     STRM_OUTPUT_SERIES_PATH,
@@ -26,6 +28,7 @@ from strm_mismatch_resolve import (
 from strm_seasons import is_season_analysis_running
 from ui_auto import render_deletion_prompts
 from ui_common import get_xtream_credentials, link_to_page, render_server_status
+from ui_manual import _plain_label as plain_label
 from ui_theme import render_page_header
 
 
@@ -95,6 +98,89 @@ def _live_panel() -> None:
     render_deletion_prompts()
 
 
+def _held_reason(entry: dict) -> str:
+    unknown = t("cam_unknown_date")
+    parts = []
+    if "dates" in (entry.get("reasons") or []):
+        parts.append(
+            t(
+                "cam_reason_dates",
+                file=entry.get("file_date") or unknown,
+                cinema=entry.get("theatrical") or unknown,
+                digital=entry.get("digital") or unknown,
+            )
+        )
+    if "low_res" in (entry.get("reasons") or []):
+        parts.append(
+            t("cam_reason_low_res", width=entry.get("width"), height=entry.get("height"))
+        )
+    return " ".join(parts)
+
+
+def _approve_held(stream_id: str) -> None:
+    if not cam_filter.approve(stream_id, *get_xtream_credentials()):
+        st.session_state["cam_flash"] = t("cam_approve_failed")
+
+
+@st.fragment
+def _render_held_movies() -> None:
+    entries = cam_filter.load_entries()
+    pending = [(k, v) for k, v in entries.items() if v.get("status") == "pending"]
+    rejected = [(k, v) for k, v in entries.items() if v.get("status") == "cam"]
+    if not pending and not rejected:
+        return
+    st.subheader(t("cam_title"))
+    st.caption(t("cam_help"))
+    if message := st.session_state.pop("cam_flash", None):
+        st.error(message)
+    if not pending:
+        st.caption(t("cam_none_pending"))
+    pending.sort(key=lambda pair: str(pair[1].get("held_at") or ""), reverse=True)
+    for stream_id, entry in pending:
+        with st.container(border=True):
+            st.markdown(f"**{plain_label(str(entry.get('name') or stream_id))}**")
+            st.caption(_held_reason(entry))
+            shown = st.session_state.get(f"cam_frames_{stream_id}")
+            if shown:
+                for col, path in zip(st.columns(len(shown)), shown):
+                    if os.path.isfile(path):
+                        col.image(path)
+            show, good, bad = st.columns(3)
+            if show.button(t("cam_btn_frames"), key=f"cam_show_{stream_id}", disabled=bool(shown)):
+                if load_watcher_status().get("playback_active"):
+                    st.warning(t("cam_frames_busy"))
+                else:
+                    with st.spinner(t("cam_frames_loading")):
+                        frames = cam_filter.preview_frames(stream_id, *get_xtream_credentials())
+                    if frames:
+                        st.session_state[f"cam_frames_{stream_id}"] = frames
+                        st.rerun(scope="fragment")
+                    st.warning(t("cam_frames_failed"))
+            good.button(
+                t("cam_btn_good"),
+                key=f"cam_good_{stream_id}",
+                on_click=_approve_held,
+                args=(stream_id,),
+            )
+            bad.button(
+                t("cam_btn_cam"),
+                key=f"cam_bad_{stream_id}",
+                on_click=cam_filter.mark_cam,
+                args=(stream_id,),
+            )
+    if rejected:
+        with st.expander(t("cam_rejected", count=len(rejected))):
+            for stream_id, entry in rejected:
+                name, undo = st.columns([3, 1])
+                name.markdown(plain_label(str(entry.get("name") or stream_id)))
+                undo.button(
+                    t("cam_btn_good"),
+                    key=f"cam_undo_{stream_id}",
+                    on_click=_approve_held,
+                    args=(stream_id,),
+                )
+
+
 def _render_recent() -> None:
     saved = load_strm_sync_config()
     st.subheader(t("home_recent"))
@@ -128,4 +214,5 @@ def render_home() -> None:
         st.info(t("enter_creds"))
         link_to_page("connections", t("open_connections"))
     _live_panel()
+    _render_held_movies()
     _render_recent()

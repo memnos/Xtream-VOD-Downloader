@@ -18,6 +18,13 @@ from urllib.parse import quote, urlparse
 
 import requests
 
+from cam_filter import (
+    check_movie,
+    clear_pending,
+    is_held,
+    is_labelled_cam,
+    recheck_held,
+)
 from core import (
     DATA_DIR,
     build_episode_strm_path,
@@ -111,6 +118,7 @@ def _append_sync_summary(status: dict, config: dict) -> None:
             f"{status['movies_updated']} updated, "
             f"{status['movies_skipped']} skipped, "
             f"{status['movies_excluded']} excluded, "
+            f"{status.get('movies_held', 0)} held for review, "
             f"{status['movies_unmatched']} unmatched, "
             f"{status['movies_errors']} errors"
         )
@@ -882,7 +890,8 @@ def _sync_movie_item(
 ) -> tuple[str, str | None]:
     """Returns (status, strm_path).
 
-    status: created/updated/skipped/excluded/unmatched/probe_failed/rejected/no_italian.
+    status: created/updated/skipped/excluded/unmatched/probe_failed/rejected/no_italian/held.
+    'held' means the movie looks like a cinema recording and waits for the user.
     'rejected' means the existing .strm already points at this stream and the
     panel answered 401/403/404/410. The proxy registry is left unchanged.
     'no_italian' means a new stream has audio tags that exclude Italian, so
@@ -975,6 +984,12 @@ def _sync_movie_item(
             media = probe_stream_media_info(remote_url, timeout=45)
             if media is None or float(media.get("duration") or 0) <= 0:
                 return "probe_failed", strm_path
+            if (
+                not targeted
+                and config.get("hold_cam", True)
+                and check_movie(item, media, strm_path, tmdb_client)
+            ):
+                return "held", strm_path
         if write_strm(strm_path, url):
             return "updated", strm_path
         return "skipped", strm_path
@@ -986,6 +1001,10 @@ def _sync_movie_item(
             return "probe_failed", strm_path
         if _stream_lacks_italian_audio(media):
             return "no_italian", strm_path
+        if config.get("hold_cam", True) and check_movie(
+            item, media, strm_path, tmdb_client
+        ):
+            return "held", strm_path
 
     if write_strm(strm_path, url):
         return "created", strm_path
@@ -1081,9 +1100,13 @@ def _sync_movie_version_group(
     saw_unmatched = False
     existing_rejected = False
     saw_no_italian = False
+    saw_held = False
     last_path: str | None = None
 
     for item in candidates:
+        # The same stream is listed once per category.
+        if saw_held and is_held(item.get("stream_id")):
+            continue
         # If a STRM already exists for this title, keep it (unless updating).
         # Resolve path first so we can short-circuit without probing.
         strm_path, hint = _resolve_movie_paths(item, movies_output, tmdb_client, config)
@@ -1156,6 +1179,9 @@ def _sync_movie_version_group(
         if result == "no_italian":
             saw_no_italian = True
             continue
+        if result == "held":
+            saw_held = True
+            continue
         if result in {"created", "updated", "removed", "excluded"}:
             return result, path
         if result == "skipped":
@@ -1170,6 +1196,8 @@ def _sync_movie_version_group(
 
     if existing_rejected and last_path and os.path.isfile(last_path):
         return "unavailable", last_path
+    if saw_held:
+        return "held", last_path
     if saw_no_italian:
         return "no_italian", last_path
     if saw_unmatched:
@@ -2122,10 +2150,17 @@ def run_strm_sync(host: str, user: str, password: str, config: dict | None = Non
                     exclude_adult=exclude_adult,
                     adult_terms=adult_terms,
                 )
-                if reason:
+                if reason or is_labelled_cam(name):
                     status["movies_excluded"] += 1
                 else:
                     filtered_versions.append(item)
+
+            if config.get("hold_cam", True):
+                freed = recheck_held(filtered_versions, host, user, password, tmdb_client)
+                if freed:
+                    _append_log(status, f"No longer held for review: {freed} movie(s)")
+            else:
+                clear_pending()
 
             groups = group_catalog_versions(filtered_versions)
             movie_version_groups = groups
@@ -2204,6 +2239,9 @@ def run_strm_sync(host: str, user: str, password: str, config: dict | None = Non
                     status["movies_removed"] += 1
                 elif result == "excluded":
                     status["movies_excluded"] += 1
+                elif result == "held":
+                    status["movies_held"] += 1
+                    _append_log(status, f"Held for review (possible cinema recording): {sample_name}")
                 elif result == "unmatched":
                     status["movies_unmatched"] += 1
                 else:

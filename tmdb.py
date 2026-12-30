@@ -472,6 +472,31 @@ class TmdbClient:
         )
         return runtime
 
+    def get_movie_release_dates(self, tmdb_id: int | str | None) -> dict | None:
+        """First cinema and first digital/disc/TV date in any country. Kept one day."""
+        try:
+            tid = int(tmdb_id)  # type: ignore[arg-type]
+        except (TypeError, ValueError):
+            return None
+        key = f"movie_release_dates:{tid}"
+        cached = self._cached(key)
+        if cached and time.time() - float(cached.get("cached_at") or 0) < 86400:
+            return cached if cached.get("matched") else None
+        self.lookups += 1
+        payload = self._get(f"/movie/{tid}/release_dates", {})
+        if payload is None:
+            return None
+        found: dict[str, list[str]] = {"theatrical": [], "digital": []}
+        for country in payload.get("results") or []:
+            for row in country.get("release_dates") or []:
+                day = str(row.get("release_date") or "")[:10]
+                kind = {2: "theatrical", 3: "theatrical", 4: "digital", 5: "digital", 6: "digital"}
+                if day and row.get("type") in kind:
+                    found[kind[row["type"]]].append(day)
+        entry = {"matched": True, **{k: min(v, default="") for k, v in found.items()}}
+        self._store(key, entry)
+        return entry
+
     def get_movie_vote(self, tmdb_id: int | str | None) -> tuple[float, int] | None:
         """Return (vote_average, vote_count) from TMDB, cached. None if unavailable."""
         try:
