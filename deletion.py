@@ -272,7 +272,7 @@ def _tmdb_client_for_status():
         return None
     return TmdbClient(
         api_key,
-        language=str(strm_config.get("tmdb_language") or "it-IT"),
+        language=str(strm_config.get("tmdb_language") or "en-US"),
         rate_limit=int(strm_config.get("tmdb_rate_limit") or 40),
     )
 
@@ -585,7 +585,7 @@ def restore_strm_for_episodes(
             if tmdb_key:
                 client = TmdbClient(
                     tmdb_key,
-                    language=str(strm_config.get("tmdb_language") or "it-IT"),
+                    language=str(strm_config.get("tmdb_language") or "en-US"),
                     rate_limit=int(strm_config.get("tmdb_rate_limit") or 40),
                 )
                 tmdb_match, _hint = _resolve_series_naming(

@@ -25,13 +25,8 @@ Python processes (`watcher_daemon.py` and `stream_proxy.py`). Standard dev/run s
   --server.fileWatcherType=none`. UI is on port **8501**; the stream proxy listens on **8510**.
 
 ### Tests
-- Real unit tests are the `test_*.py` files using `unittest` (58 tests). Run e.g.
-  `.venv/bin/python -m unittest test_continue_download test_deletion_dedupe test_deletion_restore
-  test_discarded_movie_streams test_folder_match test_local_strm test_strm_duration_audit_cleanup
-  test_sync_movie_alternates test_tmdb_cache`.
-- **Do not** include `test_deletion_prompt.py` or `test_emby_reach.py` in test runs — these are ad-hoc
-  scripts that hit a live Emby server at `127.0.0.1:8096` and will fail with connection errors when no
-  Emby server is running. `unittest discover` picks them up, so prefer listing the real modules explicitly.
+- Unit tests are the `test_*.py` files (`unittest`). Run all of them with `.venv/bin/python -W ignore -m unittest`.
+- `test_no_secrets.py` fails when a tracked file holds a key or a personal path.
 - There is no linter config in the repo (no flake8/ruff/eslint).
 
 ### External dependencies / scope

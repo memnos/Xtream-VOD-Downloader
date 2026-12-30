@@ -240,7 +240,7 @@ def render_proxy_settings() -> None:
     stream_proxy_host_val = st.text_input(
         t("stream_proxy_host"),
         value=str(saved.get("stream_proxy_host") or ""),
-        placeholder="media  or  192.168.1.153",
+        placeholder="media  or  192.168.1.10",
         help=t("stream_proxy_host_help"),
     )
     stream_proxy_port_val = st.number_input(

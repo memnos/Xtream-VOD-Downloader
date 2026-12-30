@@ -23,7 +23,12 @@ In precedenza *Xtream VOD Downloader*. Container, cartelle e impostazioni manten
 
 Altre funzioni:
 
-- **Doppio media server** — monitora Emby, Jellyfin o entrambi contemporaneamente
+- **Sincronizzazione libreria `.strm`**: scrive film e serie del provider come file `.strm`, a richiesta o ogni notte
+- **Proxy di riproduzione** (porta 8510): i file `.strm` puntano a questo computer, così le credenziali del provider non vi sono scritte e il suo indirizzo può cambiare
+- **Filtro registrazioni dal cinema**: trattiene i film che sembrano ripresi in sala finché non decidi o non arriva una versione buona
+- **Una connessione alla volta**: le richieste al provider si alternano e si fermano se blocca l'indirizzo
+- **Controllo durate**, ricerca sottotitoli e salto delle intro
+- **Emby, Jellyfin e Silo**, uno o più insieme
 - **Semaforo stato** — vedi subito quali server sono monitorati nella Home
 - **Test connessione** — verifica URL, API key e username di Emby/Jellyfin prima di salvare
 - Barra di avanzamento download (manuale e automatica)
@@ -61,10 +66,10 @@ cd Palantreel
 
 ```bash
 cp .env.example .env
-mkdir -p downloads/movies downloads/tv downloads/tv2 .data
+mkdir -p downloads/movies downloads/tv .data
 ```
 
-Modifica `.env` per cartelle personalizzate o `UI_LANG=it`.
+Modifica `.env` per cartelle personalizzate, `UI_LANG=it` e `TMDB_LANGUAGE=it-IT`.
 
 ### 3. Avvio
 
@@ -85,6 +90,10 @@ La **Home** mostra un punto verde quando un server è abilitato, configurato, il
 > **Media server sulla stessa macchina:** `network_mode: host` permette di usare `http://localhost:8096`.  
 > **Media server su altro PC:** usa l'IP LAN, es. `http://192.168.1.10:8096`.  
 > Emby e Jellyfin spesso usano porte diverse — imposta l'URL corretto per ciascuno.
+
+4. In **Impostazioni → Connessioni → TMDB** inserisci una chiave gratuita [TMDB](https://www.themoviedb.org/settings/api).
+5. In **Impostazioni → Proxy di riproduzione** indica il nome o l'IP con cui i player raggiungono questo computer, poi avvia **Libreria → Sincronizzazione**.
+6. Aggiungi le cartelle `.strm` al media server come librerie.
 
 ### Aggiornamento da versioni precedenti
 
@@ -131,9 +140,10 @@ source .venv/bin/activate
 pip install -r requirements.txt
 
 export DATA_DIR=./.data
-mkdir -p .data downloads/movies downloads/tv downloads/tv2
+mkdir -p .data downloads/movies downloads/tv
 
 python watcher_daemon.py &
+python stream_proxy.py &
 streamlit run app.py
 ```
 
@@ -146,6 +156,11 @@ Richiede **ffmpeg** e **yt-dlp** nel `PATH`.
 | Variabile | Default | Descrizione |
 |-----------|---------|-------------|
 | `UI_LANG` | `en` | Lingua interfaccia (`en` o `it`) |
+| `UI_PASSWORD` | — | Password dell'interfaccia web (vuoto = nessuna) |
+| `STREAM_PROXY_HOST` | — | Nome o IP con cui i player raggiungono questo computer |
+| `TMDB_API_KEY` | — | Chiave TMDB, per titoli, anni e date di uscita |
+| `TMDB_LANGUAGE` | `en-US` | Lingua dei titoli TMDB (`it-IT` per l'italiano) |
+| `OPENSUBTITLES_API_KEY` | — | Chiave per la ricerca dei sottotitoli |
 | `DATA_DIR` | `/app/.data` | Cartella config e stato |
 | `PUID` / `PGID` | `1000` | Proprietario file scaricati |
 | `EMBY_URL` | — | URL Emby predefinito (opzionale) |
@@ -156,6 +171,19 @@ Richiede **ffmpeg** e **yt-dlp** nel `PATH`.
 | `JELLYFIN_USERNAME` | — | Utente Jellyfin predefinito |
 
 Vedi `.env.example` per i percorsi Docker.
+
+---
+
+## Sicurezza
+
+- **Non esporre le porte 8501 e 8510 su internet.** Per usarle da fuori serve una VPN, per esempio Tailscale.
+- L'interfaccia web non ha password finché non imposti `UI_PASSWORD` in `.env`. Viaggia in chiaro, quindi protegge solo dalle altre persone in rete.
+- Il proxy di riproduzione non chiede mai una password, perché i player non saprebbero rispondere: chi raggiunge la porta 8510 può riprodurre la tua libreria.
+- Non pubblicare mai `.data/`, `.env` o credenziali vere.
+
+## Note legali
+
+Palantreel non contiene film, serie, canali o abbonamenti e non indica dove trovarli. Funziona solo con un account di un provider che hai già. Usalo solo con contenuti a cui hai diritto di accedere. Non è affiliato a Xtream Codes, Emby, Jellyfin, Silo, TMDB o OpenSubtitles.
 
 ---
 

@@ -8,8 +8,8 @@ COPY --from=ffmpeg /ffprobe /usr/local/bin/ffprobe
 
 WORKDIR /app
 
-COPY requirements.txt .
-COPY wheels/ ./wheels/
+# wheels/ is optional: the wildcard lets the build go on without it
+COPY requirements.txt wheels* ./wheels/
 
 # Se wheels/ contiene .whl (vedi scripts/download-wheels.sh), installazione offline.
 # Altrimenti pip online con retry (utile se la rete Docker bridge ha problemi SSL/MTU).
@@ -17,11 +17,11 @@ RUN set -eux; \
     pip install --upgrade pip; \
     if ls ./wheels/*.whl >/dev/null 2>&1; then \
         echo "Installazione offline da wheels/..."; \
-        pip install --no-cache-dir --no-index --find-links=./wheels -r requirements.txt; \
+        pip install --no-cache-dir --no-index --find-links=./wheels -r wheels/requirements.txt; \
     else \
         echo "Installazione online da PyPI (con retry)..."; \
         for i in 1 2 3 4 5 6 7 8 9 10; do \
-            pip install --no-cache-dir --retries 10 --default-timeout=180 -r requirements.txt && exit 0; \
+            pip install --no-cache-dir --retries 10 --default-timeout=180 -r wheels/requirements.txt && exit 0; \
             echo "pip retry ${i}/10..."; \
             sleep 15; \
         done; \
@@ -29,7 +29,7 @@ RUN set -eux; \
     fi; \
     rm -rf ./wheels
 
-COPY app.py core.py i18n.py emby_watcher.py deletion.py continue_download.py watcher_daemon.py stream_proxy.py strm_sync.py strm_scheduler.py strm_seasons.py strm_duration_audit.py strm_jellyfin_push.py strm_mismatch_resolve.py discarded_movie_streams.py cam_filter.py provider_gate.py tmdb.py convert_4k_movies.py xtream_retarget.py intro_skip.py auto_subtitles.py deepl_translate.py silo_client.py library_strm_watch.py ui_common.py ui_home.py ui_settings.py ui_manual.py ui_auto.py ui_assist.py ui_strm.py ui_duration.py ui_local_movies.py ui_subtitles.py ui_theme.py entrypoint.sh ./
+COPY *.py entrypoint.sh ./
 
 COPY assets ./assets
 COPY .streamlit/config.toml ./.streamlit/config.toml

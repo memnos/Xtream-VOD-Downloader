@@ -21,8 +21,6 @@ from core import (
     xtream_playback_blocks_extra_streams,
 )
 
-# Public API key embedded in Jellyfin Open Subtitles plugin.
-DEFAULT_OPENSUBTITLES_API_KEY = "gUCLWGoAg2PmyseoTM0INFFVPcDCeDlT"
 DEFAULT_OPENSUBTITLES_UA = "xdownloader 1.0.0"
 OPENSUBTITLES_BASE = "https://api.opensubtitles.com/api/v1"
 
@@ -78,7 +76,7 @@ def load_opensubtitles_credentials(config: dict | None = None) -> dict:
     api_key = str(
         cfg.get("opensubtitles_api_key")
         or os.environ.get("OPENSUBTITLES_API_KEY")
-        or DEFAULT_OPENSUBTITLES_API_KEY
+        or ""
     ).strip()
     xml_path = str(
         cfg.get("opensubtitles_jf_config")
@@ -114,9 +112,11 @@ def load_opensubtitles_credentials(config: dict | None = None) -> dict:
 def opensubtitles_login(creds: dict) -> str:
     user = creds.get("username") or ""
     password = creds.get("password") or ""
-    api_key = creds.get("api_key") or DEFAULT_OPENSUBTITLES_API_KEY
+    api_key = creds.get("api_key") or ""
     if not user or not password:
         raise RuntimeError("OpenSubtitles: username/password mancanti")
+    if not api_key:
+        raise RuntimeError("OpenSubtitles: API key mancante (Impostazioni → Connessioni)")
     cache_key = f"{user}|{api_key}"
     now = time.time()
     with _token_lock:
@@ -1591,16 +1591,6 @@ def queue_forced_subs_for_new_movies(
     return f"Forced subtitle search queued for {len(unique)} new {label}"
 
 
-_LIBRARY_PREFIXES = (
-    "/mnt/union/Movies",
-    "/mnt/wsl/union/Movies",
-    "/mnt/wsl/HDD1/Movies",
-    "/mnt/union/Serie_Tv",
-    "/mnt/wsl/union/Serie_Tv",
-    "/mnt/wsl/HDD1/Serie_Tv",
-)
-
-
 def resolve_server_media_path(
     path: str,
     *,
@@ -1611,9 +1601,9 @@ def resolve_server_media_path(
 ) -> str | None:
     """Turn a Silo/Emby/Jellyfin path into a file this container can write beside.
 
-    Silo stores the union path (`/mnt/union/...`). The container mounts the local
-    branch and the strm branch separately, so the same relative path is tried
-    on both.
+    The server may see the library under any mount point, and the container mounts
+    the local and the strm folders separately, so the end of the path is looked up
+    in each of them.
     """
     from core import (
         DOWNLOAD_MOVIES_PATH,
@@ -1630,13 +1620,13 @@ def resolve_server_media_path(
         return mapped
     movies = movie_roots or (DOWNLOAD_MOVIES_PATH, STRM_OUTPUT_MOVIES_PATH)
     series = series_roots or (DOWNLOAD_TV_PATH, STRM_OUTPUT_SERIES_PATH)
-    for prefix in _LIBRARY_PREFIXES:
-        if raw != prefix and not raw.startswith(prefix + "/"):
-            continue
-        rel = raw[len(prefix) :]
-        roots = movies if prefix.rstrip("/").endswith("Movies") else series
-        for root in roots:
-            candidate = root.rstrip("/") + rel
+    # Longest tail first, so the folder of the title always takes part in the match.
+    parts = [part for part in raw.split("/") if part]
+    if ".." in parts:
+        return None
+    for start in range(1, len(parts) - 1):
+        for root in (*movies, *series):
+            candidate = os.path.join(root, *parts[start:])
             if os.path.isfile(candidate):
                 return candidate
     return None

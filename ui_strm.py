@@ -633,7 +633,7 @@ def render_strm_sync_section(host: str, user: str, pw: str) -> None:
         with col_lang:
             tmdb_language = st.text_input(
                 t("strm_tmdb_language"),
-                value=saved.get("tmdb_language", "it-IT"),
+                value=saved.get("tmdb_language", "en-US"),
                 help=t("strm_tmdb_language_help"),
             )
         with col_rate:
@@ -798,7 +798,7 @@ def render_strm_sync_section(host: str, user: str, pw: str) -> None:
         "convert_4k_only_limit": int(convert_4k_only_limit),
         "use_tmdb": use_tmdb,
         "filter_tmdb_episodes": filter_tmdb_episodes,
-        "tmdb_language": tmdb_language.strip() or "it-IT",
+        "tmdb_language": tmdb_language.strip() or "en-US",
         "tmdb_rate_limit": int(tmdb_rate_limit),
         "exclude_adult": exclude_adult,
         "hold_cam": hold_cam,

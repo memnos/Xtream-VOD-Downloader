@@ -11,6 +11,7 @@ from ui_common import require_xtream_credentials
 from ui_duration import render_strm_duration_audit_section
 from ui_home import render_home
 from ui_local_movies import render_local_movies_section
+from ui_login import require_login
 from ui_manual import render_movie_catalog, render_series_catalog
 from ui_settings import (
     render_connections,
@@ -22,7 +23,7 @@ from ui_strm import render_strm_complete_seasons, render_strm_sync_section
 from ui_subtitles import render_subtitle_request_section
 from ui_theme import ICON_PATH, inject_theme, render_brand
 
-APP_VERSION = "3.1.0"
+APP_VERSION = "3.2.0"
 
 
 def _movies_page() -> None:
@@ -81,6 +82,7 @@ def main() -> None:
     st.set_page_config(page_title=t("page_title"), layout="wide", page_icon=ICON_PATH)
     ensure_download_tree_permissions()
     inject_theme()
+    require_login()
 
     pages = {}
     navigation = {}

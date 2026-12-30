@@ -156,7 +156,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "stream_proxy_host": "Playback proxy host",
         "stream_proxy_host_help": (
-            "Hostname or IP the Apple TV can reach (LAN e.g. 192.168.1.153, or Tailscale name e.g. media). "
+            "Hostname or IP the Apple TV can reach (LAN e.g. 192.168.1.10, or Tailscale name e.g. media). "
             "Must resolve from the TV; with WSL2 also forward port 8510 via Windows portproxy."
         ),
         "stream_proxy_port": "Playback proxy port",
@@ -386,7 +386,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "opensubtitles_username": "OpenSubtitles username",
         "opensubtitles_password": "OpenSubtitles password",
         "opensubtitles_api_key": "OpenSubtitles API key",
-        "opensubtitles_api_key_help": "Defaults to the Jellyfin plugin key if left empty.",
+        "opensubtitles_api_key_help": "Free key from opensubtitles.com (API consumers). Needed for subtitle search.",
         "deepl_help": (
             "When Italian forced subtitles are missing, download English forced / foreign-parts-only "
             "from OpenSubtitles and translate them with DeepL Free (~500k characters/month). "
@@ -829,6 +829,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "series_default": "Series",
         # Navigation, page headers and settings
         "page_title": "Palantreel",
+        "login_password": "Password",
+        "login_submit": "Sign in",
+        "login_wrong": "Wrong password.",
         "enter_creds": "Add your Xtream credentials in Settings → Connections to start.",
         "nav_home": "Home",
         "nav_catalog": "Catalog",
@@ -1076,7 +1079,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "stream_proxy_host": "Host proxy riproduzione",
         "stream_proxy_host_help": (
-            "Hostname o IP raggiungibile dall'Apple TV (LAN es. 192.168.1.153, o nome Tailscale es. media). "
+            "Hostname o IP raggiungibile dall'Apple TV (LAN es. 192.168.1.10, o nome Tailscale es. media). "
             "Deve risolvere dalla TV; con WSL2 inoltra anche la porta 8510 via portproxy Windows."
         ),
         "stream_proxy_port": "Porta proxy riproduzione",
@@ -1303,7 +1306,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "opensubtitles_username": "Username OpenSubtitles",
         "opensubtitles_password": "Password OpenSubtitles",
         "opensubtitles_api_key": "API key OpenSubtitles",
-        "opensubtitles_api_key_help": "Se vuoto, usa la chiave del plugin Jellyfin.",
+        "opensubtitles_api_key_help": "Chiave gratuita da opensubtitles.com (API consumers). Serve per cercare i sottotitoli.",
         "deepl_help": (
             "Se manca il forced italiano, scarica forced / foreign-parts-only inglesi da OpenSubtitles "
             "e li traduce con DeepL Free (~500k caratteri/mese). "
@@ -1749,6 +1752,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "series_default": "Serie",
         # Navigation, page headers and settings
         "page_title": "Palantreel",
+        "login_password": "Password",
+        "login_submit": "Entra",
+        "login_wrong": "Password errata.",
         "enter_creds": "Inserisci le credenziali Xtream in Impostazioni → Connessioni per iniziare.",
         "nav_home": "Home",
         "nav_catalog": "Catalogo",

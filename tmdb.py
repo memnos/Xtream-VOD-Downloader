@@ -95,14 +95,14 @@ class TmdbClient:
         self,
         api_key: str,
         *,
-        language: str = "it-IT",
+        language: str = "en-US",
         rate_limit: int = 40,
         window_seconds: float = 10.0,
         negative_ttl_seconds: int | None = None,
         season_counts_ttl_seconds: int | None = None,
     ) -> None:
         self.api_key = (api_key or "").strip()
-        self.language = language or "it-IT"
+        self.language = language or "en-US"
         self.rate_limit = max(1, int(rate_limit))
         self.window_seconds = float(window_seconds)
         self.negative_ttl_seconds = (
