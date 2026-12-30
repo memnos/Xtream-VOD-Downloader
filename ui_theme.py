@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import html
 
+import os
+
 import streamlit as st
 
 from i18n import t
@@ -52,22 +54,33 @@ _CSS = """
     text-align: left; font-weight: 500; line-height: 1.3; white-space: normal;
     display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
   }
+[data-testid="stSidebarLogo"], [data-testid="stHeaderLogo"] { height: 44px; max-width: 100%; }
 </style>
 """
 
 
-_LOGO = """
-<svg xmlns="http://www.w3.org/2000/svg" width="132" height="32" viewBox="0 0 132 32">
-  <rect width="32" height="32" rx="9" fill="#7a6bf5"/>
-  <path d="M12 9.5v13l10.5-6.5z" fill="#fff"/>
-  <text x="42" y="22.5" fill="#f4f6fc" font-family="Outfit, sans-serif" font-size="20" font-weight="600">Xtream</text>
-</svg>
-"""
+APP_NAME = "Palantreel"
+TAGLINE = "One stone to stream them all."
+ICON_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "palantreel.svg")
+
+
+def _logo() -> str:
+    """The icon with name and tagline beside it, drawn from the same file as the tab icon."""
+    with open(ICON_PATH, encoding="utf-8") as handle:
+        shapes = handle.read().split(">", 1)[1].rsplit("</svg>", 1)[0]
+    font = 'font-family="Outfit, sans-serif"'
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="220" height="44" viewBox="0 0 220 44">'
+        f'<g transform="scale(.44)">{shapes}</g>'
+        f'<text x="54" y="22" fill="#f4f6fc" {font} font-size="20" font-weight="600">{APP_NAME}</text>'
+        f'<text x="54" y="38" fill="#a9afc6" {font} font-size="11">{TAGLINE}</text>'
+        "</svg>"
+    )
 
 
 def inject_theme() -> None:
     st.html(_CSS)
-    st.logo(_LOGO, size="large")
+    st.logo(_logo(), size="large")
 
 
 def render_brand(version: str) -> None:

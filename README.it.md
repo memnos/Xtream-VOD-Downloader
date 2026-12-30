@@ -1,8 +1,14 @@
-# Xtream VOD Downloader per Emby / Jellyfin
+<p align="center"><img src="assets/palantreel.svg" width="128" alt="Palantreel"></p>
+
+# Palantreel
+
+> **One stone to find them all, and in the library bind them.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Interfaccia web e watcher in background per scaricare film ed episodi da un provider **Xtream Codes**, con integrazione opzionale **Emby** e/o **Jellyfin** per il download automatico degli episodi successivi dopo la visione.
+Interfaccia web e servizi in background che trasformano un provider **Xtream Codes** in una libreria ordinata di film e serie: sincronizzazione `.strm`, download, proxy di riproduzione e controllo durate, con integrazione opzionale **Emby**, **Jellyfin** e **Silo**.
+
+In precedenza *Xtream VOD Downloader*. Container, cartelle e impostazioni mantengono i vecchi nomi.
 
 **Lingue:** [English](README.md) · Italiano (selezionabile in Impostazioni → Generali)
 
@@ -47,8 +53,8 @@ Le opzioni di una sola funzione stanno nel pannello **Opzioni** della sua pagina
 ### 1. Clone
 
 ```bash
-git clone https://github.com/memnos/Xtream-VOD-Downloader.git
-cd Xtream-VOD-Downloader
+git clone https://github.com/memnos/Palantreel.git
+cd Palantreel
 ```
 
 ### 2. Percorsi
