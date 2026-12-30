@@ -18,8 +18,13 @@
 
 - una libreria con i titoli in ordine, senza scaricare tutto;
 - che i film che sembrano registrati al cinema restino in attesa di una tua decisione e, se vuoi, solo la lingua audio che scegli;
-- restare nei limiti di un provider che permette **una sola connessione**;
-- gli episodi successivi scaricati mentre guardi.
+- restare nei limiti di un provider che permette **una sola connessione**.
+
+**E lavora mentre guardi.** Tre automazioni, tutte facoltative:
+
+- ⬇️ **Download automatico**: avvii un episodio e i successivi vengono scaricati, uno alla volta, con una pausa mentre guardi in streaming.
+- ⏭️ **Intro e sottotitoli**: trova la sigla di ogni episodio e aggiunge il pulsante *Salta intro* (solo Jellyfin), e cerca i sottotitoli nella tua lingua.
+- 💬 **Richiedi sottotitoli**: cerchi un film o una serie già in libreria e ottieni i sottotitoli quando vuoi.
 
 **No, se** cerchi la TV in diretta o la guida programmi, più account insieme o una fonte di contenuti: Palantreel non ha nessuna di queste cose.
 
