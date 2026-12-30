@@ -75,6 +75,28 @@ def is_held(stream_id: object) -> bool:
     return (load_entries().get(str(stream_id)) or {}).get("status") in HELD_STATUSES
 
 
+def title_available(entry: dict) -> bool:
+    """The movie is in the library from another file, as .strm or local video."""
+    path = str(entry.get("strm_path") or "")
+    return bool(path) and (
+        os.path.isfile(path) or bool(core.local_download_exists_for_strm(path))
+    )
+
+
+def pending_movies() -> list[tuple[str, dict]]:
+    """Movies that still need a decision, newest first.
+
+    Once a good version is in the library there is nothing left to decide. The
+    doubtful file stays held, so it cannot take the place of the good one.
+    """
+    rows = [
+        (stream_id, entry)
+        for stream_id, entry in load_entries().items()
+        if entry.get("status") == "pending" and not title_available(entry)
+    ]
+    return sorted(rows, key=lambda row: str(row[1].get("held_at") or ""), reverse=True)
+
+
 def _to_date(value: object) -> date | None:
     try:
         return date.fromisoformat(str(value or "")[:10])
@@ -180,7 +202,16 @@ def recheck_held(
     """
     catalog = {str(item.get("stream_id") or ""): item for item in items}
     freed = probed = 0
-    held = [(k, v) for k, v in load_entries().items() if v.get("status") in HELD_STATUSES]
+    held = [
+        (k, v)
+        for k, v in load_entries().items()
+        if v.get("status") in HELD_STATUSES and not title_available(v)
+    ]
+    if catalog:
+        # The provider withdrew the file: there is nothing left to decide.
+        for stream_id, entry in held:
+            if entry["status"] == "pending" and stream_id not in catalog:
+                _save_entry(stream_id, None)
     held.sort(key=lambda pair: str(pair[1].get("checked_at") or ""))
     for stream_id, entry in held[:MAX_RECHECKS]:
         item = catalog.get(stream_id)

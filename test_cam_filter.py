@@ -116,6 +116,27 @@ class HoldTest(unittest.TestCase):
         self.assertEqual(self._recheck(), 1)
         self.assertFalse(cam_filter.is_held(7))
 
+    def test_good_version_as_a_new_file_clears_the_list(self):
+        self._sync()
+        self.assertEqual([k for k, _ in cam_filter.pending_movies()], ["7"])
+        better = {**self.item, "stream_id": 8}
+        self.tmdb.get_movie_release_dates.return_value["digital"] = "2020-01-01"
+        self.assertEqual(self._sync([self.item, better]), "created")
+        self.assertEqual(cam_filter.pending_movies(), [])
+        # The doubtful file must not replace the good one later on.
+        self.assertTrue(cam_filter.is_held(7))
+        with patch.object(core, "probe_stream_media_info") as probe:
+            cam_filter.recheck_held([self.item, better], "http://x", "u", "p", self.tmdb)
+        probe.assert_not_called()
+        self.assertTrue(cam_filter.is_held(7))
+
+    def test_file_withdrawn_by_the_provider_leaves_the_list(self):
+        self._sync()
+        cam_filter.recheck_held([], "http://x", "u", "p", self.tmdb)
+        self.assertEqual(len(cam_filter.pending_movies()), 1)
+        cam_filter.recheck_held([{"stream_id": 99}], "http://x", "u", "p", self.tmdb)
+        self.assertEqual(cam_filter.load_entries(), {})
+
     def test_approve_writes_the_strm_and_is_remembered(self):
         self._sync()
         with patch("stream_proxy.resolve_movie_play_url", return_value="http://x/7.mkv"), \

@@ -136,7 +136,7 @@ def _approve_held(stream_id: str) -> None:
 @st.fragment
 def _render_held_movies() -> None:
     entries = cam_filter.load_entries()
-    pending = [(k, v) for k, v in entries.items() if v.get("status") == "pending"]
+    pending = cam_filter.pending_movies()
     rejected = [(k, v) for k, v in entries.items() if v.get("status") == "cam"]
     if not pending and not rejected:
         return
@@ -146,7 +146,6 @@ def _render_held_movies() -> None:
         st.error(message)
     if not pending:
         st.caption(t("cam_none_pending"))
-    pending.sort(key=lambda pair: str(pair[1].get("held_at") or ""), reverse=True)
     for stream_id, entry in pending:
         with st.container(border=True):
             st.markdown(f"**{plain_label(str(entry.get('name') or stream_id))}**")
