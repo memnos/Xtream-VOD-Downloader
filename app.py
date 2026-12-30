@@ -23,7 +23,7 @@ from ui_strm import render_strm_complete_seasons, render_strm_sync_section
 from ui_subtitles import render_subtitle_request_section
 from ui_theme import ICON_PATH, inject_theme, render_brand
 
-APP_VERSION = "3.2.0"
+APP_VERSION = "3.2.1"
 
 
 def _movies_page() -> None:

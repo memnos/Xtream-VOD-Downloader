@@ -2275,7 +2275,7 @@ def run_strm_sync(host: str, user: str, password: str, config: dict | None = Non
                     ),
                 )
             subtitle_language = str(
-                load_auto_download_config().get("auto_subs_language") or "it"
+                load_auto_download_config().get("auto_subs_language") or "en"
             )
             subtitle_movie_paths = forced_subtitle_paths(
                 new_movie_strm_paths,
@@ -2681,7 +2681,7 @@ def run_strm_sync(host: str, user: str, password: str, config: dict | None = Non
                     note = queue_forced_subs_for_new_movies(
                         list(dict.fromkeys(new_episode_strm_paths)),
                         language=str(
-                            load_auto_download_config().get("auto_subs_language") or "it"
+                            load_auto_download_config().get("auto_subs_language") or "en"
                         ),
                         kind="episodes",
                     )

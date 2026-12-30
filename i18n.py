@@ -361,24 +361,24 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Off (default): delete intro-cache samples once every remaining episode has Skip. "
             "On: keep .proxysource files for proxy/local use, then delete when every episode is played."
         ),
-        "auto_subs_enabled": "Auto-download Italian subtitles",
+        "auto_subs_enabled": "Auto-download subtitles",
         "auto_subs_help": (
             "On episode play, download subtitles for every episode of that series. "
-            "Writes `.ita.forced.srt` or `.ita.srt` next to the `.strm` (strm branch). "
+            "Writes them next to the `.strm`, for example `.en.srt` or `.en.forced.srt`. "
             "A new movie, or an updated movie that has no forced file, gets one when it exists. "
             "A new episode gets a forced subtitle when its .strm is created. "
             "If Italian forced is missing, English forced/foreign-parts are translated with DeepL Free. "
             "A movie with no Italian audio is not written; the next sync adds it when Italian audio is there."
         ),
-        "auto_subs_prefer_forced": "Prefer forced Italian, else full Italian",
+        "auto_subs_prefer_forced": "Prefer forced subtitles, else full",
         "auto_subs_prefer_forced_help": (
-            "OpenSubtitles Italian forced/foreign-parts first; if missing, English forced "
-            "translated via DeepL Free; otherwise full Italian. "
+            "Forced/foreign-parts from OpenSubtitles first, otherwise full. For Italian, a missing "
+            "forced file is translated from the English one with DeepL Free. "
             "Jellyfin remote search rarely marks Forced correctly, so OpenSubtitles credentials "
             "are recommended."
         ),
         "auto_subs_language": "Subtitle language code",
-        "auto_subs_language_help": "OpenSubtitles language (default: it).",
+        "auto_subs_language_help": "OpenSubtitles code, for example en, it, fr (default: en).",
         "opensubtitles_help": (
             "Optional if Jellyfin Open Subtitles plugin credentials are readable on this host. "
             "Forced Italian usually requires the OpenSubtitles.com API (not JF search alone)."
@@ -1282,23 +1282,23 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Spento (default): cancella i sample in intro-cache quando tutti gli episodi rimanenti hanno Skip. "
             "Acceso: tiene i .proxysource, poi li cancella quando tutti gli episodi risultano visti."
         ),
-        "auto_subs_enabled": "Download automatico sottotitoli italiani",
+        "auto_subs_enabled": "Download automatico sottotitoli",
         "auto_subs_help": (
             "Alla riproduzione di un episodio, scarica i sottotitoli per tutti gli episodi della serie. "
-            "Scrive `.ita.forced.srt` o `.ita.srt` accanto allo `.strm` (branch strm). "
+            "Li scrive accanto allo `.strm`, per esempio `.ita.srt` o `.ita.forced.srt`. "
             "Un film nuovo, o un film aggiornato senza forced, lo riceve se esiste. "
             "Un episodio nuovo lo riceve quando viene creato lo .strm. "
             "Se manca il forced italiano, traduce forced/foreign-parts inglesi con DeepL Free. "
             "Un film senza audio italiano non viene scritto; il sync successivo lo aggiunge quando c'è l'audio italiano."
         ),
-        "auto_subs_prefer_forced": "Preferisci forced italiani, altrimenti italiani completi",
+        "auto_subs_prefer_forced": "Preferisci i forced, altrimenti completi",
         "auto_subs_prefer_forced_help": (
-            "Prima forced/foreign-parts italiani su OpenSubtitles; se mancano, forced inglesi "
-            "tradotti con DeepL Free; altrimenti italiano completo. "
+            "Prima forced/foreign-parts su OpenSubtitles, altrimenti completi. Per l'italiano, se manca "
+            "il forced viene tradotto quello inglese con DeepL Free. "
             "La ricerca remota di Jellyfin raramente segna Forced correttamente: meglio OpenSubtitles."
         ),
         "auto_subs_language": "Codice lingua sottotitoli",
-        "auto_subs_language_help": "Lingua OpenSubtitles (default: it).",
+        "auto_subs_language_help": "Codice OpenSubtitles, per esempio en, it, fr (predefinito: en).",
         "opensubtitles_help": (
             "Opzionale se le credenziali del plugin Open Subtitles di Jellyfin sono leggibili "
             "su questo host. I forced italiani di solito richiedono l'API OpenSubtitles.com."

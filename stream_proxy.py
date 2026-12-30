@@ -464,7 +464,7 @@ def build_episode_sub_proxy_url(
     *,
     config: dict | None = None,
 ) -> str:
-    """HTTP URL for the Italian sidecar next to the episode .strm (for JF clients)."""
+    """HTTP URL for the subtitle file next to the episode .strm (for JF clients)."""
     cfg = config if isinstance(config, dict) else load_auto_download_config()
     host = stream_proxy_host(cfg)
     if not host:
@@ -475,22 +475,27 @@ def build_episode_sub_proxy_url(
 
 
 def resolve_episode_subtitle_path(entry: dict) -> str | None:
-    """Find .ita.srt / .it.srt beside strm (or download branch) for a proxy entry."""
+    """Find the subtitle in the chosen language beside strm (or download branch)."""
+    from auto_subtitles import language_tags
+
+    tags = language_tags(str(load_auto_download_config().get("auto_subs_language") or ""))
+
+    def in_language(filename: str) -> bool:
+        return any(f".{tag}." in filename for tag in tags)
+
     candidates: list[str] = []
     strm = str(entry.get("strm_path") or "").strip()
     if strm:
         base, _ext = os.path.splitext(strm)
-        for suf in (".ita.srt", ".it.srt", ".ita.forced.srt", ".it.forced.srt"):
-            candidates.append(base + suf)
+        for ending in (".srt", ".forced.srt"):
+            candidates.extend(f"{base}.{tag}{ending}" for tag in tags)
         folder = os.path.dirname(strm)
         name = os.path.basename(base)
         if os.path.isdir(folder):
             try:
                 for fn in os.listdir(folder):
                     lower = fn.lower()
-                    if name.lower() in lower and lower.endswith(".srt") and (
-                        ".ita" in lower or ".it." in lower or lower.endswith(".it.srt")
-                    ):
+                    if name.lower() in lower and lower.endswith(".srt") and in_language(lower):
                         candidates.append(os.path.join(folder, fn))
             except OSError:
                 pass
@@ -506,9 +511,7 @@ def resolve_episode_subtitle_path(entry: dict) -> str | None:
             try:
                 for fn in os.listdir(season_dir):
                     lower = fn.lower()
-                    if needle in lower and lower.endswith(".srt") and (
-                        ".ita" in lower or ".it." in lower
-                    ):
+                    if needle in lower and lower.endswith(".srt") and in_language(lower):
                         candidates.append(os.path.join(season_dir, fn))
             except OSError:
                 pass

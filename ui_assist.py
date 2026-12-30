@@ -63,7 +63,7 @@ def render_playback_assist_section() -> None:
             )
             lang = st.text_input(
                 t("auto_subs_language"),
-                value=str(saved.get("auto_subs_language") or "it"),
+                value=str(saved.get("auto_subs_language") or "en"),
                 help=t("auto_subs_language_help"),
             )
         submitted = st.button(t("save_options"), key="assist_save", icon=":material/save:")
@@ -75,7 +75,7 @@ def render_playback_assist_section() -> None:
             auto_intro_skip_keep_until_watched=bool(intro_keep),
             auto_subs_enabled=bool(subs_on),
             auto_subs_prefer_forced=bool(prefer_forced),
-            auto_subs_language=(lang or "it").strip() or "it",
+            auto_subs_language=(lang or "en").strip() or "en",
         )
         st.success(t("assist_settings_saved"))
         if intro_on or subs_on:

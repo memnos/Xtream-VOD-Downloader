@@ -2,6 +2,7 @@ import os
 import tempfile
 import unittest
 from unittest import mock
+from unittest.mock import patch
 
 from auto_subtitles import (
     _forced_fallback_message,
@@ -66,6 +67,38 @@ class SubtitleSearchTest(unittest.TestCase):
     def test_italian_forced_sidecar_uses_existing_name(self):
         paths = sidecar_paths_for_language("/media/Film.strm", language="it", forced=True)
         self.assertEqual(paths[0], "/media/Film.ita.forced.srt")
+
+    def test_english_episode_subtitle_is_not_saved_as_italian(self):
+        import auto_subtitles as subs
+
+        with tempfile.TemporaryDirectory() as root:
+            season = os.path.join(root, "Show (2020) [tmdbid-1]", "Season 01")
+            os.makedirs(season)
+            strm = os.path.join(season, "Show - S01E01.strm")
+            with open(strm, "w", encoding="utf-8") as fh:
+                fh.write("http://x")
+            entry = {"attributes": {"files": [{"file_id": 5}]}}
+            creds = {"username": "u", "password": "p", "api_key": "k"}
+            with patch.object(subs, "load_opensubtitles_credentials", return_value=creds), patch.object(
+                subs, "opensubtitles_login", return_value="t"
+            ), patch.object(subs, "search_episode_subtitles", side_effect=[[], [entry]]) as search, patch.object(
+                subs, "download_subtitle_file", return_value="1\n00:00:01,000 --> 00:00:02,000\nHello\n"
+            ):
+                info = subs.ensure_subs_for_strm(strm_path=strm, season=1, episode=1)
+            self.assertTrue(info["ok"])
+            self.assertEqual(search.call_args.kwargs["languages"], "en")
+            self.assertEqual(
+                sorted(os.listdir(season)), ["Show - S01E01.en.srt", "Show - S01E01.strm"]
+            )
+
+            import stream_proxy
+
+            for language, found in (("en", True), ("it", False)):
+                with patch.object(
+                    stream_proxy, "load_auto_download_config", return_value={"auto_subs_language": language}
+                ):
+                    path = stream_proxy.resolve_episode_subtitle_path({"strm_path": strm})
+                self.assertEqual(bool(path), found)
 
     def test_other_language_sidecar_name(self):
         paths = sidecar_paths_for_language("/media/Film.strm", language="en", forced=False)
