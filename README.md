@@ -53,8 +53,8 @@ Options that affect a single feature live in the **Options** panel of its page. 
 ### 1. Clone
 
 ```bash
-git clone https://github.com/memnos/Xtream-VOD-Downloader.git
-cd Xtream-VOD-Downloader
+git clone https://github.com/memnos/Palantreel.git
+cd Palantreel
 ```
 
 ### 2. Configure paths
