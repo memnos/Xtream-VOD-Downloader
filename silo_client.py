@@ -817,7 +817,7 @@ class SiloClient:
         if not sid or not message:
             raise ValueError("session_id and text are required")
         body = self._command_body()
-        body["title"] = (header or "Xtream").strip()[:256]
+        body["title"] = (header or "Palantreel").strip()[:256]
         body["message"] = message[:2048]
         self._post(f"{_API}/admin/sessions/{self._quote_id(sid)}/message", body)
 

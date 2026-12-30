@@ -13,7 +13,7 @@ SUPPORTED_LANGS = {
 
 TRANSLATIONS: dict[str, dict[str, str]] = {
     "en": {
-        "app_title": "Xtream VOD Downloader for Emby & Jellyfin",
+        "app_title": "Palantreel",
         "lang_label": "Language",
         "all_categories": "All categories",
         "api_hint": "Tip: select a specific category instead of «All categories».",
@@ -828,7 +828,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "strm_complete_log": "Season analysis log",
         "series_default": "Series",
         # Navigation, page headers and settings
-        "page_title": "Xtream",
+        "page_title": "Palantreel",
         "enter_creds": "Add your Xtream credentials in Settings → Connections to start.",
         "nav_home": "Home",
         "nav_catalog": "Catalog",
@@ -933,7 +933,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "unlock_ui_done": "Pending download cleared. The catalog will be loaded again.",
     },
     "it": {
-        "app_title": "Xtream VOD Downloader per Emby e Jellyfin",
+        "app_title": "Palantreel",
         "lang_label": "Lingua",
         "all_categories": "Tutte le categorie",
         "api_hint": "Suggerimento: seleziona una categoria specifica invece di «Tutte le categorie».",
@@ -1748,7 +1748,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "strm_complete_log": "Log analisi stagioni",
         "series_default": "Serie",
         # Navigation, page headers and settings
-        "page_title": "Xtream",
+        "page_title": "Palantreel",
         "enter_creds": "Inserisci le credenziali Xtream in Impostazioni → Connessioni per iniziare.",
         "nav_home": "Home",
         "nav_catalog": "Catalogo",

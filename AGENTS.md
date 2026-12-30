@@ -2,7 +2,7 @@
 
 ## Cursor Cloud specific instructions
 
-This is a single Python service: a **Streamlit web UI** ("Xtream VOD Downloader") plus two background
+This is a single Python service: a **Streamlit web UI** ("Palantreel", formerly Xtream VOD Downloader) plus two background
 Python processes (`watcher_daemon.py` and `stream_proxy.py`). Standard dev/run steps live in `README.md`
 (see "Development (without Docker)"). Notes below are the non-obvious bits for this environment.
 

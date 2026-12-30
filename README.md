@@ -1,8 +1,14 @@
-# Xtream VOD Downloader for Emby / Jellyfin
+<p align="center"><img src="assets/palantreel.svg" width="128" alt="Palantreel"></p>
+
+# Palantreel
+
+> **One stone to find them all, and in the library bind them.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Web UI and background watcher to download movies and TV episodes from an **Xtream Codes** provider, with optional **Emby** and/or **Jellyfin** integration for hands-free episode fetching after playback.
+Web UI and background services that turn an **Xtream Codes** provider into a tidy movie and TV library: `.strm` sync, downloads, a playback proxy and duration checks, with optional **Emby**, **Jellyfin** and **Silo** integration.
+
+Formerly *Xtream VOD Downloader*. The container, folders and settings keep their old names.
 
 **Languages:** English · [Italiano](README.it.md) (switch in Settings → General)
 

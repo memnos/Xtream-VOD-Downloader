@@ -1,4 +1,4 @@
-"""Xtream VOD Downloader — Streamlit UI entry point: page map and navigation only."""
+"""Palantreel — Streamlit UI entry point: page map and navigation only."""
 from __future__ import annotations
 
 import streamlit as st
@@ -20,9 +20,9 @@ from ui_settings import (
 )
 from ui_strm import render_strm_complete_seasons, render_strm_sync_section
 from ui_subtitles import render_subtitle_request_section
-from ui_theme import inject_theme, render_brand
+from ui_theme import ICON_PATH, inject_theme, render_brand
 
-APP_VERSION = "3.0.0"
+APP_VERSION = "3.1.0"
 
 
 def _movies_page() -> None:
@@ -78,7 +78,7 @@ PAGE_MAP = {
 
 
 def main() -> None:
-    st.set_page_config(page_title=t("page_title"), layout="wide", page_icon=":material/play_circle:")
+    st.set_page_config(page_title=t("page_title"), layout="wide", page_icon=ICON_PATH)
     ensure_download_tree_permissions()
     inject_theme()
 

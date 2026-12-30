@@ -1,4 +1,4 @@
-"""Shared Streamlit UI helpers for Xtream Downloader."""
+"""Shared Streamlit UI helpers for Palantreel."""
 from __future__ import annotations
 
 import os
