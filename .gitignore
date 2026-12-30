@@ -25,6 +25,7 @@ docker-compose.override.yml
 
 # Downloads / local library / test artifacts
 downloads/
+/strm/
 strm-test/
 benchmark/
 *.bak*

@@ -19,7 +19,7 @@ Formerly *Xtream VOD Downloader*. The container, folders and settings keep their
 | Mode | Description |
 |------|-------------|
 | **Manual** | Browse Xtream VOD/series catalog, search, pick titles, download with progress bar |
-| **Automatic** | Watches Emby and/or Jellyfin playback; queues subsequent `.strm` episodes; pauses download while you stream from the same Xtream host |
+| **Automatic** | Watches Emby, Jellyfin and Silo playback; queues subsequent `.strm` episodes; pauses download while you stream from the same Xtream host |
 
 Additional capabilities:
 
@@ -28,10 +28,11 @@ Additional capabilities:
 - **Cinema-recording filter**: holds back movies that look recorded in a cinema until you decide or a good version arrives
 - **Required audio language** (off by default): skips movies that are not available in your language
 - **One connection at a time**: requests to the provider take turns, and pause when it blocks the address
-- **Duration check**, subtitles search and intro skipping
+- **Duration check**, subtitles search and translation, intro skipping
+- **First-run setup** and an optional password for the web page
 - **Emby, Jellyfin and Silo**, one or more at the same time
 - **Traffic-light status** — see at a glance which servers are actively monitored on Home
-- **Connection test** — verify Emby/Jellyfin URL, API key, and username before saving
+- **Connection test** — verify URL, API key and username of each media server before saving
 - Download progress bar (manual and automatic modes)
 - Live watcher dashboard (playback, queue, cooldown, logs)
 - Recent playback & download history
@@ -104,7 +105,7 @@ Every value can be changed later in **Settings**. When it is finished, add the `
 
 > **Media server on the same machine:** `network_mode: host` in `docker-compose.yml` lets the container use `http://localhost:8096`.  
 > **Media server on another PC:** use its LAN IP, e.g. `http://192.168.1.10:8096`.  
-> Emby and Jellyfin often use different ports — set each URL accordingly.
+> Emby, Jellyfin and Silo use different ports: set each URL accordingly.
 
 ### Updating
 
@@ -130,62 +131,81 @@ This uses the container name `xtream-downloader` and keeps its data in `.data`. 
 ## Project layout
 
 ```
-├── app.py              # Page map and navigation
-├── ui_*.py             # One module per page or section
-├── i18n.py             # English / Italian strings
-├── core.py             # Xtream API, yt-dlp, paths, config
-├── emby_watcher.py     # Emby/Jellyfin session watcher & download queue
-├── watcher_daemon.py   # Background watcher process
-├── deletion.py         # Series completion cleanup prompts
-├── docker-compose.yml
-├── Dockerfile
-├── .data/              # Runtime data (gitignored — created on first run)
-└── config/examples/    # Sample config files (no secrets)
+├── app.py                # Web UI: page map and navigation
+├── watcher_daemon.py     # Starts the background watcher and the nightly jobs
+├── stream_proxy.py       # Starts the playback proxy
+├── palantreel/
+│   ├── ui/               # One module per page, setup, login, theme
+│   ├── strm/             # .strm sync, seasons, duration check, cinema filter
+│   ├── servers/          # Emby, Jellyfin and Silo
+│   ├── subtitles/        # Subtitles search, translation, intro skipping
+│   ├── core.py           # Xtream API, downloads, paths, settings
+│   ├── stream_proxy.py   # Playback proxy
+│   ├── provider_gate.py  # One provider connection at a time
+│   ├── tmdb.py           # Titles, years, release dates
+│   ├── i18n.py           # English / Italian texts
+│   └── …
+├── tests/
+├── deploy/               # docker-compose.yml for the ready-made image
+├── config/examples/      # Sample settings (no secrets)
+├── plugins/              # Optional Emby plugin that merges duplicates
+└── scripts/              # Offline build helpers
 ```
 
 ### Data stored locally (not in git)
 
+Everything is in the data folder: `data` with the ready-made image, `.data` when built from source. Only the user that runs Palantreel can read it.
+
 | File | Purpose |
 |------|---------|
-| `.data/xtream_credentials.json` | Xtream login (optional “remember”) |
-| `.data/auto_download.json` | Watcher settings (Emby + Jellyfin) |
-| `.data/watcher_status.json` | Live watcher state for the UI |
-| `.data/playback_history.json` | Last 10 played items |
-| `.data/download_history.json` | Last 20 completed downloads |
+| `app_settings.json` | Language, web password (hash only), setup progress |
+| `xtream_credentials.json` | Provider account |
+| `auto_download.json` | Media servers, automatic download, proxy, subtitles |
+| `strm_sync.json` | Library sync options and TMDB key |
+| `proxy_registry.json`, `proxy_keys/` | Which stream each `.strm` file plays. **Back these up**: without them the existing `.strm` files stop working |
+| `cam_review.json` | Movies waiting for your decision |
+| `playback_history.json`, `download_history.json` | Recent activity |
 
-Copy `config/examples/auto_download.json.example` to `.data/auto_download.json` only if you prefer file-based setup before opening the UI.
+The other files are caches and job states, and are created again when missing.
 
 ---
 
 ## Automatic download behaviour
 
-1. Polls active sessions on every **enabled** media server (Emby and/or Jellyfin).
+1. Polls active sessions on every **enabled** media server (Emby, Jellyfin, Silo).
 2. When an episode ends, finds later episodes in the library that are `.strm` files.
 3. Matches Xtream URLs (from `.strm` content or catalog name).
-4. Downloads one episode at a time to `/download/tv` (or second TV path).
+4. Downloads one episode at a time to `/download/tv`.
 5. Waits a cooldown (default 90s) after each episode unless download was paused for playback.
 6. Pauses active yt-dlp download if you play a `.strm` from the same Xtream domain.
 
-If both servers are enabled, playback on either triggers downloads. A failure on one server does not stop monitoring on the other.
+If several servers are enabled, playback on any of them triggers downloads. A failure on one server does not stop monitoring on the others.
 
 ---
 
 ## Development (without Docker)
 
+On Linux, with Python 3.10 or later and **ffmpeg** on `PATH`:
+
 ```bash
 python -m venv .venv
-source .venv/bin/activate   # Windows: .venv\Scripts\activate
+source .venv/bin/activate
 pip install -r requirements.txt
 
-export DATA_DIR=./.data
-mkdir -p .data downloads/movies downloads/tv
+# The download folders have a fixed path
+sudo mkdir -p /download/movies /download/tv
+sudo chown -R "$USER" /download
+
+export DATA_DIR="$PWD/.data"
+export STRM_MOVIES_PATH="$PWD/strm/movies" STRM_SERIES_PATH="$PWD/strm/series"
+mkdir -p "$STRM_MOVIES_PATH" "$STRM_SERIES_PATH"
 
 python watcher_daemon.py &
 python stream_proxy.py &
 streamlit run app.py
 ```
 
-Requires **ffmpeg** and **yt-dlp** on `PATH`.
+Run the tests with `python -W ignore -m unittest`.
 
 ---
 
@@ -196,9 +216,12 @@ Requires **ffmpeg** and **yt-dlp** on `PATH`.
 | `UI_LANG` | `en` | Interface language (`en` or `it`) |
 | `UI_PASSWORD` | — | Password for the web UI (empty = none) |
 | `STREAM_PROXY_HOST` | — | Name or IP that players use to reach this computer |
+| `STREAM_PROXY_PORT` | `8510` | Port of the playback proxy |
 | `TMDB_API_KEY` | — | TMDB key, for titles, years and release dates |
 | `TMDB_LANGUAGE` | `en-US` | Language of TMDB titles |
 | `OPENSUBTITLES_API_KEY` | — | Key for the subtitles search |
+| `OPENSUBTITLES_USERNAME` / `OPENSUBTITLES_PASSWORD` | — | OpenSubtitles account |
+| `DEEPL_API_KEY` | — | DeepL key, to translate subtitles |
 | `DATA_DIR` | `/app/.data` | Config and state directory |
 | `PUID` / `PGID` | `1000` | File ownership for downloads |
 | `EMBY_URL` | — | Optional default Emby URL |
@@ -207,8 +230,11 @@ Requires **ffmpeg** and **yt-dlp** on `PATH`.
 | `JELLYFIN_URL` | — | Optional default Jellyfin URL |
 | `JELLYFIN_API_KEY` | — | Optional default Jellyfin API key |
 | `JELLYFIN_USERNAME` | — | Optional default Jellyfin user |
+| `SILO_URL` | — | Optional default Silo URL |
+| `SILO_API_KEY` | — | Optional default Silo API key |
+| `SILO_USERNAME` | — | Optional default Silo user |
 
-See `.env.example` for Docker volume paths.
+Almost all of them can be set in the web page, which is the simplest way. With Docker, a variable that is not already listed under `environment:` in `docker-compose.yml` has to be added there. See `.env.example` for the folder paths.
 
 ---
 

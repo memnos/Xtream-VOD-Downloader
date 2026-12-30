@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.5.1
+
+- The code is now in the `palantreel` folder and the tests in `tests`. Nothing changes in how Palantreel works or is updated.
+- READMEs completed: Silo, all the settings, the data files and the start without Docker.
+
 ## 3.5.0
 
 First official release, with a ready-made Docker image for Intel/AMD and ARM computers.

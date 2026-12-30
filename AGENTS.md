@@ -24,9 +24,13 @@ Python processes (`watcher_daemon.py` and `stream_proxy.py`). Standard dev/run s
   background, then `streamlit run app.py --server.port=8501 --server.address=0.0.0.0
   --server.fileWatcherType=none`. UI is on port **8501**; the stream proxy listens on **8510**.
 
+### Layout
+- The root holds only the three entry points (`app.py`, `watcher_daemon.py`, `stream_proxy.py`); the code is in the
+  `palantreel` package (`ui`, `strm`, `servers`, `subtitles`, plus shared modules). Import it as `palantreel.…`.
+
 ### Tests
-- Unit tests are the `test_*.py` files (`unittest`). Run all of them with `.venv/bin/python -W ignore -m unittest`.
-- `test_no_secrets.py` fails when a tracked file holds a key or a personal path.
+- Unit tests are in `tests/` (`unittest`). Run all of them from the repository root with `.venv/bin/python -W ignore -m unittest`.
+- `tests/test_no_secrets.py` fails when a tracked file holds a key or a personal path.
 - There is no linter config in the repo (no flake8/ruff/eslint).
 
 ### External dependencies / scope

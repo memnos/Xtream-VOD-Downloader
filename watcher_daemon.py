@@ -1,10 +1,10 @@
 import time
 
-from core import ensure_download_tree_permissions
-from convert_4k_movies import is_pending_4k_running, tick_pending_4k_convert
-from emby_watcher import get_watcher
-from library_strm_watch import tick_library_strm_watch
-from strm_scheduler import tick_strm_scheduler
+from palantreel.core import ensure_download_tree_permissions
+from palantreel.convert_4k_movies import is_pending_4k_running, tick_pending_4k_convert
+from palantreel.servers.emby_watcher import get_watcher
+from palantreel.servers.library_strm_watch import tick_library_strm_watch
+from palantreel.strm.scheduler import tick_strm_scheduler
 
 
 def main() -> None:
