@@ -6,11 +6,32 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Web UI and background services that turn an **Xtream Codes** provider into a tidy movie and TV library: `.strm` sync, downloads, a playback proxy and duration checks, with optional **Emby**, **Jellyfin** and **Silo** integration.
+**Palantreel turns the movies and series of your Xtream Codes provider into a tidy library for Jellyfin, Emby or Silo**, and keeps it up to date every night. You keep using the player you already like.
 
-Formerly *Xtream VOD Downloader*. The container, folders and settings keep their old names.
+![Palantreel home page](docs/screenshots/home.jpg)
 
 **Languages:** English · [Italiano](README.it.md) (switch in Settings → General)
+
+## Is it for you?
+
+**Yes, if** you have your own Xtream Codes account and a media server, and you want:
+
+- a library with clean titles, without downloading everything;
+- no movies recorded in a cinema, and only the audio language you choose, if you want one;
+- a provider that allows **a single connection** not to block you;
+- the next episodes downloaded while you watch.
+
+**No, if** you want live TV or a programme guide, several provider accounts together, or a source of content: Palantreel does not have any of these.
+
+| Movie catalog | First-run setup |
+|---|---|
+| ![Movie catalog](docs/screenshots/movies.jpg) | ![Last step of the first-run setup](docs/screenshots/setup.jpg) |
+
+<sub>Screenshots with sample data.</sub>
+
+**[Install it in three steps](#quick-start-docker)** · [What changed](CHANGELOG.md) · [Report a problem](https://github.com/memnos/Palantreel/issues/new/choose)
+
+Formerly *Xtream VOD Downloader*. When built from source, the container and folders keep their old names.
 
 ---
 

@@ -1,0 +1,15 @@
+name: Suggest an improvement
+description: Something missing, or that could be easier. English or Italian are both fine.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to do
+      description: Describe the need first, then the solution you have in mind, if any.
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: How do you manage today

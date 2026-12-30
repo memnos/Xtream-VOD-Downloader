@@ -1,0 +1,56 @@
+name: Something does not work
+description: Report a problem. English or Italian are both fine.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This page is public.** Remove your provider address, username, password and API keys from texts and screenshots.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: What you did, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Palantreel version
+      description: At the bottom of the side menu, next to "Build".
+      placeholder: 3.5.1
+    validations:
+      required: true
+  - type: dropdown
+    id: server
+    attributes:
+      label: Media server
+      multiple: true
+      options: [Silo, Jellyfin, Emby, None]
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you installed it
+      options: [Ready-made image, Built from source, Without Docker]
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Computer
+      placeholder: Debian 12 on Intel, Raspberry Pi 5, Windows 11 with Docker Desktop…
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error message or log
+      description: "`docker logs --tail 100 palantreel` (or `xtream-downloader` if built from source). Read it before pasting."
+      render: text
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Private data
+      options:
+        - label: I removed addresses, usernames, passwords and keys.
+          required: true
