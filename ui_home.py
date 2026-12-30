@@ -220,6 +220,8 @@ def _render_recent() -> None:
 
 
 def render_home() -> None:
+    if st.session_state.pop("setup_just_done", False):
+        st.success(t("setup_done"))
     render_page_header(t("nav_home"), t("home_help"))
     if not all(get_xtream_credentials()):
         st.info(t("enter_creds"))

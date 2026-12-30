@@ -26,6 +26,7 @@ from ui_common import (
     update_auto_download_config,
     update_strm_sync_config,
 )
+from ui_login import render_password_settings
 from ui_theme import render_page_header
 
 _MEDIA_SERVERS = {
@@ -197,6 +198,8 @@ def render_general_settings() -> None:
         help=t("include_4k_help"),
         on_change=_save_allow_4k_downloads,
     )
+    st.divider()
+    render_password_settings()
     st.divider()
     st.subheader(t("hidden_categories"))
     host, user, password = require_xtream_credentials()

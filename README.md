@@ -80,21 +80,24 @@ docker compose up -d --build
 
 Open **http://localhost:8501**
 
-### 4. First-time setup in the UI
+### 4. First-time setup
 
-1. Enter **Xtream** host, username, and password in **Settings → Connections**.
-2. On the same page, **Emby**, **Jellyfin** or **Silo** tab: check **Monitor**, fill URL / API key / username, use **Test connection** and save.
-3. In **Automation → Automatic download** open **Options**, enable **automatic download** and save.
+The first time you open the page, a six-step setup asks for:
+
+1. Language and an optional password for the web page.
+2. Your **Xtream** provider account, which is tested before going on.
+3. Your media server: **Silo**, **Jellyfin** or **Emby** (optional).
+4. A free [TMDB](https://www.themoviedb.org/settings/api) key (optional) and the audio language you require, if any.
+5. The name or IP your players use to reach this computer.
+6. The categories to keep, then the first sync.
+
+Every value can be changed later in **Settings**. When it is finished, add the `.strm` folders to your media server as libraries. To download the next episodes automatically, turn it on in **Automation → Automatic download → Options**.
 
 **Home** shows a green dot when a server is enabled, configured, the watcher is running, and automatic download is on. A grey dot means that server is not being monitored.
 
 > **Media server on the same machine:** `network_mode: host` in `docker-compose.yml` lets the container use `http://localhost:8096`.  
 > **Media server on another PC:** use its LAN IP, e.g. `http://192.168.1.10:8096`.  
 > Emby and Jellyfin often use different ports — set each URL accordingly.
-
-5. In **Settings → Connections → TMDB** add a free [TMDB](https://www.themoviedb.org/settings/api) key.
-6. In **Settings → Playback proxy** set the name or IP your players use to reach this computer, then run **Library → `.strm` sync**.
-7. Add the `.strm` folders to your media server as libraries.
 
 ### Upgrading from older versions
 
@@ -198,7 +201,7 @@ See `.env.example` for Docker volume paths.
 ## Security notes
 
 - **Do not expose ports 8501 and 8510 to the internet.** Use a VPN such as Tailscale to reach them from outside.
-- The web UI has no password unless you set `UI_PASSWORD` in `.env`. It travels unencrypted, so it only protects from other people on your network.
+- The web UI has no password until you set one in the first-time setup or in **Settings → General** (`UI_PASSWORD` in `.env` takes precedence). Only a hash is stored. If you forget it, set `"password": ""` in `.data/app_settings.json`. It travels unencrypted, so it only protects from other people on your network.
 - The playback proxy never asks for a password, because players could not answer: anyone who can reach port 8510 can play your library.
 - Never commit `.data/`, `.env`, or real credentials.
 

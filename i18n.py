@@ -827,6 +827,54 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "strm_complete_log": "Season analysis log",
         "series_default": "Series",
         # Navigation, page headers and settings
+        "login_remember": "Stay signed in on this browser for 30 days",
+        "password_title": "Web page password",
+        "password_help": "Optional. It protects these pages from other people on your network, not the playback proxy.",
+        "password_env": "The password is set with UI_PASSWORD in the .env file.",
+        "password_current": "Current password",
+        "password_new": "New password",
+        "password_repeat": "Repeat the password",
+        "password_rule": "At least 8 characters.",
+        "password_too_short": "The password needs at least 8 characters.",
+        "password_mismatch": "The two passwords are different.",
+        "password_remove": "Remove the password",
+        "password_removed": "Password removed.",
+        "sign_out": "Sign out",
+        "setup_step": "Step {step} of {total}",
+        "setup_next": "Continue",
+        "setup_test_next": "Test and continue",
+        "setup_skip": "Skip this step",
+        "setup_back": "Back",
+        "setup_leave": "Leave the setup",
+        "setup_leave_help": "Everything can be set later in Settings. The setup will not come back.",
+        "setup_anyway": "Keep these values and continue",
+        "setup_testing": "Testing…",
+        "setup_set_password": "Set the password",
+        "setup_password_set": "The password is already set. You can change it in Settings → General.",
+        "setup_welcome_title": "Welcome to Palantreel",
+        "setup_welcome_help": "Six short steps to connect your provider and fill your library.",
+        "setup_provider_title": "Your provider",
+        "setup_provider_help": "The address and account you received with your Xtream Codes subscription.",
+        "setup_provider_refused": "The provider refused this account. Check the username and password.",
+        "setup_provider_unreachable": "No valid answer from this address. Check the host and the port.",
+        "setup_server_title": "Your media server",
+        "setup_server_help": "Optional. Lets Palantreel follow what you watch and refresh the library. You can add more later.",
+        "setup_server_choice": "Which one do you use?",
+        "setup_titles_title": "Titles and language",
+        "setup_titles_help": "TMDB gives movies and series the right name and year. The key is free, and optional.",
+        "setup_tmdb_help": "Free from themoviedb.org: Settings → API → API key.",
+        "setup_tmdb_refused": "TMDB does not accept this key. Use the short API key, not the access token.",
+        "setup_tmdb_unreachable": "TMDB did not answer, so the key was not checked.",
+        "setup_proxy_title": "Address for your players",
+        "setup_proxy_help": "TVs and phones play through this computer. Enter the name or address they can reach it at.",
+        "setup_proxy_missing": "Enter a name or an address.",
+        "setup_proxy_unreachable": "The proxy does not answer at {host}:{port}. Check the address and the firewall.",
+        "setup_library_title": "Your library",
+        "setup_library_help": "Load the categories and choose which to keep. With none chosen, everything is added, and the first sync can take hours.",
+        "setup_nightly": "Update the library every night at 3:00",
+        "setup_start_sync": "Finish and sync now",
+        "setup_finish": "Finish without syncing",
+        "setup_done": "Setup finished. Last thing: add the .strm folders to your media server as libraries.",
         "page_title": "Palantreel",
         "login_password": "Password",
         "login_submit": "Sign in",
@@ -1755,6 +1803,54 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "strm_complete_log": "Log analisi stagioni",
         "series_default": "Serie",
         # Navigation, page headers and settings
+        "login_remember": "Resta collegato su questo browser per 30 giorni",
+        "password_title": "Password della pagina web",
+        "password_help": "Facoltativa. Protegge queste pagine dalle altre persone in rete, non il proxy di riproduzione.",
+        "password_env": "La password è impostata con UI_PASSWORD nel file .env.",
+        "password_current": "Password attuale",
+        "password_new": "Nuova password",
+        "password_repeat": "Ripeti la password",
+        "password_rule": "Almeno 8 caratteri.",
+        "password_too_short": "La password deve avere almeno 8 caratteri.",
+        "password_mismatch": "Le due password sono diverse.",
+        "password_remove": "Togli la password",
+        "password_removed": "Password tolta.",
+        "sign_out": "Esci",
+        "setup_step": "Passo {step} di {total}",
+        "setup_next": "Continua",
+        "setup_test_next": "Prova e continua",
+        "setup_skip": "Salta questo passo",
+        "setup_back": "Indietro",
+        "setup_leave": "Esci dalla procedura",
+        "setup_leave_help": "Puoi impostare tutto dopo, in Impostazioni. La procedura non ricomparirà.",
+        "setup_anyway": "Tieni questi valori e continua",
+        "setup_testing": "Prova in corso…",
+        "setup_set_password": "Imposta la password",
+        "setup_password_set": "La password è già impostata. Puoi cambiarla in Impostazioni → Generali.",
+        "setup_welcome_title": "Benvenuto in Palantreel",
+        "setup_welcome_help": "Sei passi brevi per collegare il tuo fornitore e riempire la libreria.",
+        "setup_provider_title": "Il tuo fornitore",
+        "setup_provider_help": "L'indirizzo e l'account ricevuti con il tuo abbonamento Xtream Codes.",
+        "setup_provider_refused": "Il fornitore ha rifiutato questo account. Controlla username e password.",
+        "setup_provider_unreachable": "Nessuna risposta valida da questo indirizzo. Controlla host e porta.",
+        "setup_server_title": "Il tuo media server",
+        "setup_server_help": "Facoltativo. Permette a Palantreel di seguire ciò che guardi e aggiornare la libreria. Potrai aggiungerne altri.",
+        "setup_server_choice": "Quale usi?",
+        "setup_titles_title": "Titoli e lingua",
+        "setup_titles_help": "TMDB dà a film e serie il nome e l'anno giusti. La chiave è gratuita e facoltativa.",
+        "setup_tmdb_help": "Gratuita su themoviedb.org: Impostazioni → API → Chiave API.",
+        "setup_tmdb_refused": "TMDB non accetta questa chiave. Usa la chiave API breve, non il token di accesso.",
+        "setup_tmdb_unreachable": "TMDB non ha risposto, quindi la chiave non è stata verificata.",
+        "setup_proxy_title": "Indirizzo per i tuoi player",
+        "setup_proxy_help": "TV e telefoni riproducono passando da questo computer. Indica il nome o l'indirizzo con cui lo raggiungono.",
+        "setup_proxy_missing": "Inserisci un nome o un indirizzo.",
+        "setup_proxy_unreachable": "Il proxy non risponde su {host}:{port}. Controlla l'indirizzo e il firewall.",
+        "setup_library_title": "La tua libreria",
+        "setup_library_help": "Carica le categorie e scegli quali tenere. Senza scelte viene aggiunto tutto, e la prima sincronizzazione può durare ore.",
+        "setup_nightly": "Aggiorna la libreria ogni notte alle 3:00",
+        "setup_start_sync": "Finisci e sincronizza ora",
+        "setup_finish": "Finisci senza sincronizzare",
+        "setup_done": "Configurazione finita. Ultima cosa: aggiungi le cartelle .strm al tuo media server come librerie.",
         "page_title": "Palantreel",
         "login_password": "Password",
         "login_submit": "Entra",
@@ -1886,10 +1982,15 @@ HISTORY_MODE_MAP = {
 
 
 def get_lang() -> str:
-    default = os.environ.get("UI_LANG", "en").lower()
-    if default not in SUPPORTED_LANGS:
-        default = "en"
-    return st.session_state.get("ui_lang", default)
+    chosen = st.session_state.get("ui_lang")
+    if chosen in SUPPORTED_LANGS:
+        return chosen
+    from core import load_app_settings
+
+    saved = str(load_app_settings().get("lang") or os.environ.get("UI_LANG", "en")).lower()
+    lang = saved if saved in SUPPORTED_LANGS else "en"
+    st.session_state["ui_lang"] = lang
+    return lang
 
 
 def t(key: str, **kwargs) -> str:
@@ -1918,7 +2019,11 @@ def render_lang_selector() -> None:
 
     # Applied before the rerun, so the navigation is already in the new language.
     def _apply() -> None:
-        st.session_state["ui_lang"] = codes[labels.index(st.session_state["ui_lang_select"])]
+        from core import update_app_settings
+
+        lang = codes[labels.index(st.session_state["ui_lang_select"])]
+        st.session_state["ui_lang"] = lang
+        update_app_settings(lang=lang)
 
     st.selectbox(
         t("lang_label"), labels, index=index, key="ui_lang_select", on_change=_apply, width=320
