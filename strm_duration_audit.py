@@ -77,6 +77,8 @@ PROBE_ATTEMPT_STATUSES = frozenset(
     {"ok", "mismatch", "probe_failed", "no_italian", "deleted_no_italian"}
 )
 
+# The audit steps aside for a whole movie rather than failing its titles.
+AUDIT_WAIT_SECONDS = 4 * 3600
 _audit_lock = threading.Lock()
 _audit_thread: threading.Thread | None = None
 _audit_stop = threading.Event()
@@ -750,7 +752,9 @@ def _audit_one(
         )
         return {"status": "probe_failed", "entry": entry, "probe_attempt": True}
 
-    media = probe_stream_media_info(url, timeout=probe_timeout)
+    media = probe_stream_media_info(
+        url, timeout=probe_timeout, wait=AUDIT_WAIT_SECONDS
+    )
     probed = float((media or {}).get("duration") or 0)
     if media is None or probed <= 0:
         entry = _result_entry(
@@ -1084,7 +1088,9 @@ def try_replace_with_alternate_version(
         _touch_heartbeat(status, title=status["current_title"])
         _save_status(status)
 
-        media = probe_stream_media_info(url, timeout=probe_timeout)
+        media = probe_stream_media_info(
+            url, timeout=probe_timeout, wait=AUDIT_WAIT_SECONDS
+        )
         probed = float((media or {}).get("duration") or 0)
         if media is None or probed <= 0:
             mark_movie_stream_discarded(

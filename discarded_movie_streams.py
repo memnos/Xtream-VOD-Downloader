@@ -221,6 +221,8 @@ def iter_alternate_catalog_versions(
 ) -> list[dict]:
     """Return quality-sorted versions, skipping discarded / excluded ids."""
     exclude = {str(x) for x in (exclude_stream_ids or set())}
+    from cam_filter import is_held, is_labelled_cam
+
     payload = store if store is not None else load_discarded_streams()
     ordered = sort_catalog_versions(items, probes, name_key=name_key)
     out: list[dict] = []
@@ -234,6 +236,8 @@ def iter_alternate_catalog_versions(
             if is_4k_title(str(item.get(name_key) or "")):
                 continue
         if is_movie_stream_discarded(item, store=payload, auto_clear_changed=True):
+            continue
+        if is_held(sid) or is_labelled_cam(str(item.get(name_key) or "")):
             continue
         out.append(item)
     return out

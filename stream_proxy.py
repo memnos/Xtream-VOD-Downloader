@@ -18,6 +18,7 @@ from urllib.parse import unquote, urlparse
 
 import requests
 
+import provider_gate
 from core import (
     DATA_DIR,
     DEFAULT_SERIES_DEST,
@@ -1444,6 +1445,10 @@ class ProxyHandler(BaseHTTPRequestHandler):
                 _note_client_play(job.key, -1)
             return
         try:
+            if request_origin == "play":
+                provider_gate.note_play()
+            # A sync probe takes a few seconds. Two streams at once get us blocked.
+            provider_gate.wait_for_turn(6)
             self._passthrough_remote_unlocked(
                 job,
                 entry,
@@ -1618,6 +1623,16 @@ class ProxyHandler(BaseHTTPRequestHandler):
     def _handle(self, *, head_only: bool) -> None:
         parsed = urlparse(self.path)
         path = unquote(parsed.path or "")
+        if path == "/busy":
+            with _XTREAM_SLOT_LOCK:
+                body = b"1" if _XTREAM_HOLDER is not None else b"0"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            if not head_only:
+                self.wfile.write(body)
+            return
         if path in ("/health", "/"):
             body = b"ok"
             self.send_response(200)

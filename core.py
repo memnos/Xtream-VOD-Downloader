@@ -863,10 +863,14 @@ def probe_stream_duration(url: str, timeout: int = 45) -> float | None:
     return duration if duration > 0 else None
 
 
-def probe_stream_media_info(url: str, timeout: int = 45) -> dict | None:
+def probe_stream_media_info(
+    url: str, timeout: int = 45, *, wait: float = 90
+) -> dict | None:
     """Full remote probe: duration, container, and stream list for Jellyfin import.
 
     Avoids short -read_intervals so duration is available for HTTP VOD.
+    Waits up to ``wait`` seconds for the provider connection, then raises
+    provider_gate.ProviderBusy: a busy provider says nothing about the file.
     """
     if not url:
         return None
@@ -878,7 +882,8 @@ def probe_stream_media_info(url: str, timeout: int = 45) -> dict | None:
         (
             "stream=index,codec_type,codec_name,width,height,bit_rate,channels,"
             "sample_rate,avg_frame_rate,profile,level,pix_fmt:"
-            "stream_tags=language,title:"
+            "stream_tags=language,title,creation_time,_STATISTICS_WRITING_DATE_UTC:"
+            "format_tags=creation_time:"
             "format=duration,size,bit_rate,format_name"
         ),
         "-probesize",
@@ -889,14 +894,17 @@ def probe_stream_media_info(url: str, timeout: int = 45) -> dict | None:
         "json",
         url,
     ]
+    from provider_gate import stream_turn
+
     try:
-        result = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            check=False,
-        )
+        with stream_turn(url, wait=wait):
+            result = subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+                check=False,
+            )
         if result.returncode != 0:
             return None
         payload = json.loads(result.stdout or "{}")
@@ -914,6 +922,7 @@ def probe_stream_media_info(url: str, timeout: int = 45) -> dict | None:
     height = 0
     video_codec = ""
     video_bitrate = 0
+    created_at = str((fmt.get("tags") or {}).get("creation_time") or "")[:10]
     for stream in payload.get("streams") or []:
         if not isinstance(stream, dict):
             continue
@@ -927,6 +936,10 @@ def probe_stream_media_info(url: str, timeout: int = 45) -> dict | None:
         else:
             continue
         tags = stream.get("tags") or {}
+        if stream_type == "Video" and not created_at:
+            created_at = str(
+                tags.get("_STATISTICS_WRITING_DATE_UTC") or tags.get("creation_time") or ""
+            )[:10]
         entry = {
             "index": int(stream.get("index") or len(streams_out)),
             "type": stream_type,
@@ -968,6 +981,7 @@ def probe_stream_media_info(url: str, timeout: int = 45) -> dict | None:
         "height": height,
         "codec": video_codec,
         "streams": streams_out,
+        "created_at": created_at,
         "probed_at": time.time(),
     }
 
@@ -3192,6 +3206,7 @@ def default_watcher_status() -> dict:
         "playback_active": False,
         "download_paused": False,
         "downloading": False,
+        "xtream_stream_active": False,
         "current_playing": "",
         "current_download": "",
         "download_progress": 0.0,
@@ -3243,6 +3258,7 @@ def default_strm_sync_config() -> dict:
         "tmdb_rate_limit": int(os.environ.get("TMDB_RATE_LIMIT", "40")),
         "exclude_terms": [],
         "exclude_adult": True,
+        "hold_cam": True,
         "adult_terms": list(DEFAULT_ADULT_TERMS),
         "schedule_enabled": False,
         "schedule_mode": "interval",
@@ -3275,6 +3291,7 @@ def load_strm_sync_config() -> dict:
         "use_tmdb",
         "filter_tmdb_episodes",
         "exclude_adult",
+        "hold_cam",
         "schedule_enabled",
         "audit_new_movies_on_sync",
         "push_new_movies_to_jellyfin",
@@ -3356,6 +3373,7 @@ def default_strm_sync_status() -> dict:
         "movies_skipped": 0,
         "movies_removed": 0,
         "movies_excluded": 0,
+        "movies_held": 0,
         "movies_unmatched": 0,
         "episodes_created": 0,
         "episodes_updated": 0,
@@ -3542,6 +3560,10 @@ def request_xtream_api(
         "Connection": "close",
     }
     last_exc = None
+    import provider_gate
+
+    account = str(params.get("username") or "")
+    provider_gate.check_api(host, account)
 
     for attempt in range(retries):
         try:
@@ -3552,14 +3574,23 @@ def request_xtream_api(
                 timeout=(10, timeout),
             )
             response.raise_for_status()
-            return response.json()
+            data = response.json()
+            provider_gate.note_api_ok(host, account)
+            return data
         except (requests.RequestException, ValueError) as exc:
             last_exc = exc
+            code = getattr(getattr(exc, "response", None), "status_code", None)
+            if code in provider_gate.BLOCK_STATUSES:
+                # Insisting makes a block last longer.
+                provider_gate.note_api_blocked(host, account)
+                break
             if attempt < retries - 1:
                 time.sleep(1.5 * (attempt + 1))
 
     if last_exc is not None:
-        raise RuntimeError(f"Errore API Xtream: {last_exc}") from last_exc
+        # requests puts the full URL, credentials included, in the message.
+        detail = str(last_exc).split(" for url:")[0]
+        raise RuntimeError(f"Errore API Xtream: {detail}") from last_exc
     return None
 
 
@@ -3707,6 +3738,12 @@ def resolve_episode_from_strm_path(strm_path: str, xtream_host: str) -> dict | N
     url = read_strm_url(strm_path)
     if not url:
         return None
+    proxied = re.search(r"/p/episode/([a-f0-9]+)", url)
+    if proxied:
+        from stream_proxy import get_episode_proxy_entry
+
+        entry = get_episode_proxy_entry(proxied.group(1)) or {}
+        url = str(entry.get("remote_url") or "")
     if url_hostname(url) != url_hostname(xtream_host):
         return None
     match = XTREAM_SERIES_EPISODE_URL_RE.search(url.strip())
@@ -4176,6 +4213,9 @@ def run_ytdlp(
 
     params["progress_hooks"] = [_on_progress]
 
+    from provider_gate import wait_for_turn
+
+    wait_for_turn(60)
     try:
         with YoutubeDL(params) as ydl:
             _use_xtream_headers(ydl)

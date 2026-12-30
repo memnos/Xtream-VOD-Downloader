@@ -546,6 +546,11 @@ def render_strm_sync_section(host: str, user: str, pw: str) -> None:
             value=saved.get("exclude_adult", True),
             help=t("strm_exclude_adult_help"),
         )
+        hold_cam = st.checkbox(
+            t("strm_hold_cam"),
+            value=saved.get("hold_cam", True),
+            help=t("strm_hold_cam_help"),
+        )
         exclude_terms_text = st.text_area(
             t("strm_exclude_terms"),
             value="\n".join(saved.get("exclude_terms", [])),
@@ -796,6 +801,7 @@ def render_strm_sync_section(host: str, user: str, pw: str) -> None:
         "tmdb_language": tmdb_language.strip() or "it-IT",
         "tmdb_rate_limit": int(tmdb_rate_limit),
         "exclude_adult": exclude_adult,
+        "hold_cam": hold_cam,
         "exclude_terms": _parse_terms(exclude_terms_text),
         "adult_terms": _parse_terms(adult_terms_text),
         "schedule_enabled": schedule_enabled,

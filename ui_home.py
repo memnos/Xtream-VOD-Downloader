@@ -1,10 +1,14 @@
 """Home: what is connected, what is running, what needs a decision."""
 from __future__ import annotations
 
+import os
+import time
 from datetime import timedelta
 
 import streamlit as st
 
+import cam_filter
+import provider_gate
 from core import (
     STRM_OUTPUT_MOVIES_PATH,
     STRM_OUTPUT_SERIES_PATH,
@@ -26,6 +30,7 @@ from strm_mismatch_resolve import (
 from strm_seasons import is_season_analysis_running
 from ui_auto import render_deletion_prompts
 from ui_common import get_xtream_credentials, link_to_page, render_server_status
+from ui_manual import _plain_label as plain_label
 from ui_theme import render_page_header
 
 
@@ -79,6 +84,15 @@ def _running_jobs() -> list[tuple[str, str, float, str]]:
 def _live_panel() -> None:
     status = load_watcher_status()
     render_server_status(load_auto_download_config(), bool(status.get("running")))
+    host, user, _password = get_xtream_credentials()
+    if pause := provider_gate.api_pause(host, user):
+        st.warning(
+            t(
+                "provider_paused",
+                since=time.strftime("%H:%M", time.localtime(pause["since"])),
+                until=time.strftime("%H:%M", time.localtime(pause["until"])),
+            )
+        )
     if status.get("current_playing"):
         st.info(t("now_playing", title=status["current_playing"]), icon=":material/play_circle:")
 
@@ -93,6 +107,89 @@ def _live_panel() -> None:
             link_to_page(page, t("open_page"))
 
     render_deletion_prompts()
+
+
+def _held_reason(entry: dict) -> str:
+    unknown = t("cam_unknown_date")
+    parts = []
+    if "dates" in (entry.get("reasons") or []):
+        parts.append(
+            t(
+                "cam_reason_dates",
+                file=entry.get("file_date") or unknown,
+                cinema=entry.get("theatrical") or unknown,
+                digital=entry.get("digital") or unknown,
+            )
+        )
+    if "low_res" in (entry.get("reasons") or []):
+        parts.append(
+            t("cam_reason_low_res", width=entry.get("width"), height=entry.get("height"))
+        )
+    return " ".join(parts)
+
+
+def _approve_held(stream_id: str) -> None:
+    if not cam_filter.approve(stream_id, *get_xtream_credentials()):
+        st.session_state["cam_flash"] = t("cam_approve_failed")
+
+
+@st.fragment
+def _render_held_movies() -> None:
+    entries = cam_filter.load_entries()
+    pending = cam_filter.pending_movies()
+    rejected = [(k, v) for k, v in entries.items() if v.get("status") == "cam"]
+    if not pending and not rejected:
+        return
+    st.subheader(t("cam_title"))
+    st.caption(t("cam_help"))
+    if message := st.session_state.pop("cam_flash", None):
+        st.error(message)
+    if not pending:
+        st.caption(t("cam_none_pending"))
+    for stream_id, entry in pending:
+        with st.container(border=True):
+            st.markdown(f"**{plain_label(str(entry.get('name') or stream_id))}**")
+            st.caption(_held_reason(entry))
+            shown = st.session_state.get(f"cam_frames_{stream_id}")
+            if shown:
+                for col, path in zip(st.columns(len(shown)), shown):
+                    if os.path.isfile(path):
+                        col.image(path)
+            show, good, bad = st.columns(3)
+            if show.button(t("cam_btn_frames"), key=f"cam_show_{stream_id}", disabled=bool(shown)):
+                try:
+                    with st.spinner(t("cam_frames_loading")):
+                        frames = cam_filter.preview_frames(stream_id, *get_xtream_credentials())
+                except provider_gate.ProviderBusy:
+                    st.warning(t("cam_frames_busy"))
+                else:
+                    if frames:
+                        st.session_state[f"cam_frames_{stream_id}"] = frames
+                        st.rerun(scope="fragment")
+                    st.warning(t("cam_frames_failed"))
+            good.button(
+                t("cam_btn_good"),
+                key=f"cam_good_{stream_id}",
+                on_click=_approve_held,
+                args=(stream_id,),
+            )
+            bad.button(
+                t("cam_btn_cam"),
+                key=f"cam_bad_{stream_id}",
+                on_click=cam_filter.mark_cam,
+                args=(stream_id,),
+            )
+    if rejected:
+        with st.expander(t("cam_rejected", count=len(rejected))):
+            for stream_id, entry in rejected:
+                name, undo = st.columns([3, 1])
+                name.markdown(plain_label(str(entry.get("name") or stream_id)))
+                undo.button(
+                    t("cam_btn_good"),
+                    key=f"cam_undo_{stream_id}",
+                    on_click=_approve_held,
+                    args=(stream_id,),
+                )
 
 
 def _render_recent() -> None:
@@ -128,4 +225,5 @@ def render_home() -> None:
         st.info(t("enter_creds"))
         link_to_page("connections", t("open_connections"))
     _live_panel()
+    _render_held_movies()
     _render_recent()

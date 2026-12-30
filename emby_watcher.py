@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 
 import requests
 
+import provider_gate
 from core import (
     DOWNLOAD_MOVIES_PATH,
     LOCAL_DOWNLOAD_MARKER,
@@ -22,6 +23,7 @@ from core import (
     find_subsequent_xtream_episodes,
     local_download_should_resume,
     find_xtream_episode,
+    request_xtream_api,
     growing_download_bytes,
     is_media_considered_watched,
     load_auto_download_config,
@@ -143,6 +145,7 @@ class WatcherStatus:
     playback_active: bool = False
     download_paused: bool = False
     downloading: bool = False
+    xtream_stream_active: bool = False
     current_playing: str = ""
     current_download: str = ""
     download_progress: float = 0.0
@@ -659,6 +662,7 @@ class AutoDownloadWatcher:
     MAX_LOG_LINES = 80
     DELETION_SCAN_INTERVAL = 3600
     CONTINUE_DOWNLOAD_SCAN_INTERVAL = 900
+    NOT_FOUND_RETRY_SECONDS = 24 * 3600
 
     def __init__(self):
         self._lock = threading.RLock()
@@ -674,6 +678,7 @@ class AutoDownloadWatcher:
         self._skip_cooldown_once = False
         self._active_proc_cancel = threading.Event()
         self._queued_keys: set[str] = set()
+        self._not_found_until: dict[str, float] = {}
         self._paused_download: PausedDownload | None = None
         self._download_context: dict | None = None
         self._last_progress_persist = 0.0
@@ -699,6 +704,7 @@ class AutoDownloadWatcher:
             "playback_active": self._watching_item is not None,
             "download_paused": self._paused_download is not None,
             "downloading": self._status.downloading,
+            "xtream_stream_active": self._xtream_stream_active,
             "current_playing": self._format_playing(self._watching_item),
             "current_download": self._status.current_download,
             "download_progress": self._status.download_progress,
@@ -1026,6 +1032,19 @@ class AutoDownloadWatcher:
         # While an Xtream strm is playing, only a priority prefetch may run.
         if self._xtream_stream_active:
             return
+        if provider_gate.play_wanted() or provider_gate.api_pause(host, xtream_user):
+            return
+        since = provider_gate.needs_check(host, xtream_user)
+        if since:
+            # One light request decides whether the queue may start again.
+            request_xtream_api(
+                host, {"username": xtream_user, "password": xtream_pw}, timeout=20, retries=1
+            )
+            self._log(
+                "Fornitore raggiungibile. Fermo dalle "
+                f"{time.strftime('%H:%M', time.localtime(since))} "
+                f"({(time.time() - since) / 60:.0f} minuti)"
+            )
 
         if self._skip_cooldown_once:
             self._skip_cooldown_once = False
@@ -1659,8 +1678,11 @@ class AutoDownloadWatcher:
                 allow_4k=allow_4k,
             )
         if not match:
-            self._log(f"Episodio non trovato su Xtream: {item.label}")
+            self._log(f"Episodio non trovato su Xtream: {item.label} (riprovo tra 24 ore)")
             with self._lock:
+                self._not_found_until[
+                    f"{item.series_name}:{item.season}:{item.episode}"
+                ] = time.time() + self.NOT_FOUND_RETRY_SECONDS
                 self._queued_keys.discard(f"{item.series_name}:{item.season}:{item.episode}")
             return None
 
@@ -1743,7 +1765,11 @@ class AutoDownloadWatcher:
                         return True
                 if job.priority:
                     return False
-                return self._active_proc_cancel.is_set() or self._xtream_stream_active
+                return (
+                    self._active_proc_cancel.is_set()
+                    or self._xtream_stream_active
+                    or provider_gate.play_wanted()
+                )
 
             def on_progress(value: float, text: str) -> None:
                 with self._lock:
@@ -1819,6 +1845,8 @@ class AutoDownloadWatcher:
                 self._pause_download(job)
         except Exception as exc:
             self._log(f"Download fallito ({job.item.label}): {exc}")
+            if re.search(r"HTTP Error 40[134]|HTTP Error 429", str(exc)):
+                provider_gate.note_stream_refused(job.xtream_host, job.xtream_user)
             with self._lock:
                 self._status.last_error = str(exc)
                 self._status.last_action = f"Fallito {job.item.label}"
@@ -2474,6 +2502,8 @@ class AutoDownloadWatcher:
             for item in items:
                 key = f"{item.series_name}:{item.season}:{item.episode}"
                 if key in self._queued_keys:
+                    continue
+                if time.time() < self._not_found_until.get(key, 0):
                     continue
                 self._queue.append(item)
                 self._queued_keys.add(key)
