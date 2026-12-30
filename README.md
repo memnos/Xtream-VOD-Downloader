@@ -18,8 +18,13 @@
 
 - a library with clean titles, without downloading everything;
 - movies that look recorded in a cinema held back until you decide, and only the audio language you choose, if you want one;
-- to stay within the limits of a provider that allows **a single connection**;
-- the next episodes downloaded while you watch.
+- to stay within the limits of a provider that allows **a single connection**.
+
+**And let it work while you watch.** Three automations, each optional:
+
+- ⬇️ **Automatic download**: start an episode and the next ones are downloaded, one at a time, pausing while you stream.
+- ⏭️ **Intro and subtitles**: finds the opening of each episode and adds the *Skip intro* button (Jellyfin only), and looks for subtitles in your language.
+- 💬 **Request subtitles**: search a movie or series already in your library and get its subtitles on demand.
 
 **No, if** you want live TV or a programme guide, several provider accounts together, or a source of content: Palantreel does not have any of these.
 
