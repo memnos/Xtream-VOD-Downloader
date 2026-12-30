@@ -16,6 +16,7 @@ from datetime import date, datetime, timedelta
 
 import core
 from core import _save_json_file, load_json_file
+from provider_gate import ProviderBusy, stream_turn
 
 CINEMA_WINDOW_DAYS = 45
 RECENT_DAYS = 365
@@ -189,9 +190,12 @@ def recheck_held(
             time.sleep(RECHECK_PAUSE_SECONDS)
         probed += 1
         ext = str(item.get("container_extension") or "mp4")
-        media = core.probe_stream_media_info(
-            core.build_movie_stream_url(host, user, password, stream_id, ext), timeout=30
-        )
+        try:
+            media = core.probe_stream_media_info(
+                core.build_movie_stream_url(host, user, password, stream_id, ext), timeout=30
+            )
+        except ProviderBusy:
+            break
         if not media:
             continue
         if entry["status"] == "cam" and _file_signature(media) == entry.get("signature"):
@@ -268,7 +272,10 @@ def approve(stream_id: str, host: str, user: str, password: str) -> bool:
 
 
 def preview_frames(stream_id: str, host: str, user: str, password: str) -> list[str]:
-    """Three frames spread over the movie, kept on disk after the first request."""
+    """Three frames spread over the movie, kept on disk after the first request.
+
+    Raises ProviderBusy when the provider connection is in use.
+    """
     entry = load_entries().get(str(stream_id)) or {}
     folder = os.path.join(core.DATA_DIR, "cam_frames")
     os.makedirs(folder, exist_ok=True)
@@ -288,7 +295,8 @@ def preview_frames(stream_id: str, host: str, user: str, password: str) -> list[
             command += ["-ss", str(int(duration * share)), "-i", url]
             command += ["-frames:v", "1", "-vf", "scale=960:-2", path]
             try:
-                subprocess.run(command, capture_output=True, timeout=30, check=False)
+                with stream_turn(url, wait=5):
+                    subprocess.run(command, capture_output=True, timeout=30, check=False)
             except (OSError, subprocess.TimeoutExpired):
                 pass
         if os.path.isfile(path) and os.path.getsize(path) > 0:

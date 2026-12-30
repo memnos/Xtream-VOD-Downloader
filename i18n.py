@@ -862,6 +862,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Recent movies only. Compares the file date with the cinema and digital release dates on TMDB. "
             "Held movies wait on Home for your decision. Titles labelled [CAM], [TS] or [MD] are always skipped."
         ),
+        "provider_paused": "The provider has not been answering since {since}. Next attempt at {until}.",
         "cam_title": "Movies on hold",
         "cam_help": (
             "They may be cinema recordings or are below 1080p, so no .strm was written. "
@@ -876,7 +877,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "cam_btn_cam": "It's a recording",
         "cam_frames_loading": "Reading three frames...",
         "cam_frames_failed": "No frame could be read. Try again later.",
-        "cam_frames_busy": "Something is playing. Try again when playback ends.",
+        "cam_frames_busy": "The provider connection is in use. Try again when playback or the download ends.",
         "cam_approve_failed": "The .strm could not be written.",
         "cam_rejected": "Rejected as recordings ({count})",
         "home_recent": "Latest in the .strm library",
@@ -1781,6 +1782,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Solo film recenti. Confronta la data del file con le date di uscita al cinema e in digitale su TMDB. "
             "I film in attesa compaiono nella Home, dove decidi tu. I titoli con [CAM], [TS] o [MD] sono sempre saltati."
         ),
+        "provider_paused": "Il fornitore non risponde dalle {since}. Prossimo tentativo alle {until}.",
         "cam_title": "Film in attesa",
         "cam_help": (
             "Potrebbero essere riprese in sala o sono sotto 1080p, quindi lo .strm non è stato scritto. "
@@ -1795,7 +1797,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "cam_btn_cam": "È una ripresa",
         "cam_frames_loading": "Lettura di tre fotogrammi...",
         "cam_frames_failed": "Nessun fotogramma letto. Riprova più tardi.",
-        "cam_frames_busy": "C'è una riproduzione in corso. Riprova quando finisce.",
+        "cam_frames_busy": "La connessione al fornitore è occupata. Riprova a fine riproduzione o download.",
         "cam_approve_failed": "Non è stato possibile scrivere lo .strm.",
         "cam_rejected": "Scartati come riprese ({count})",
         "home_recent": "Ultimi arrivi nella libreria .strm",

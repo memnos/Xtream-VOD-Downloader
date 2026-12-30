@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import os
+import time
 from datetime import timedelta
 
 import streamlit as st
 
 import cam_filter
+import provider_gate
 from core import (
     STRM_OUTPUT_MOVIES_PATH,
     STRM_OUTPUT_SERIES_PATH,
@@ -82,6 +84,15 @@ def _running_jobs() -> list[tuple[str, str, float, str]]:
 def _live_panel() -> None:
     status = load_watcher_status()
     render_server_status(load_auto_download_config(), bool(status.get("running")))
+    host, user, _password = get_xtream_credentials()
+    if pause := provider_gate.api_pause(host, user):
+        st.warning(
+            t(
+                "provider_paused",
+                since=time.strftime("%H:%M", time.localtime(pause["since"])),
+                until=time.strftime("%H:%M", time.localtime(pause["until"])),
+            )
+        )
     if status.get("current_playing"):
         st.info(t("now_playing", title=status["current_playing"]), icon=":material/play_circle:")
 
@@ -147,11 +158,12 @@ def _render_held_movies() -> None:
                         col.image(path)
             show, good, bad = st.columns(3)
             if show.button(t("cam_btn_frames"), key=f"cam_show_{stream_id}", disabled=bool(shown)):
-                if load_watcher_status().get("playback_active"):
-                    st.warning(t("cam_frames_busy"))
-                else:
+                try:
                     with st.spinner(t("cam_frames_loading")):
                         frames = cam_filter.preview_frames(stream_id, *get_xtream_credentials())
+                except provider_gate.ProviderBusy:
+                    st.warning(t("cam_frames_busy"))
+                else:
                     if frames:
                         st.session_state[f"cam_frames_{stream_id}"] = frames
                         st.rerun(scope="fragment")

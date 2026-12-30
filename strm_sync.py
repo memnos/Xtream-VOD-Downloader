@@ -55,6 +55,7 @@ from core import (
     title_matches_terms,
     write_strm,
 )
+from provider_gate import ProviderBusy, stream_turn
 from stream_proxy import (
     get_episode_proxy_entry_by_ids,
     get_movie_proxy_entry,
@@ -810,24 +811,25 @@ def stream_url_explicitly_rejected(url: str, *, timeout: tuple[float, float] = (
     target = (url or "").strip()
     if not target:
         return False
-    try:
-        response = requests.get(
-            target,
-            headers={
-                "User-Agent": _STREAM_CHECK_USER_AGENT,
-                "Accept": "*/*",
-                "Accept-Encoding": "identity",
-            },
-            timeout=timeout,
-            stream=True,
-            allow_redirects=True,
-        )
-    except requests.RequestException:
-        return False
-    try:
-        return int(response.status_code) in _DEAD_STREAM_STATUSES
-    finally:
-        response.close()
+    with stream_turn(target):
+        try:
+            response = requests.get(
+                target,
+                headers={
+                    "User-Agent": _STREAM_CHECK_USER_AGENT,
+                    "Accept": "*/*",
+                    "Accept-Encoding": "identity",
+                },
+                timeout=timeout,
+                stream=True,
+                allow_redirects=True,
+            )
+        except requests.RequestException:
+            return False
+        try:
+            return int(response.status_code) in _DEAD_STREAM_STATUSES
+        finally:
+            response.close()
 
 
 def _strm_targets_stream(strm_path: str, stream_id: str, remote_url: str) -> bool:
@@ -1132,18 +1134,22 @@ def _sync_movie_version_group(
             # Different catalog winner but file exists — do not replace.
             return "skipped", strm_path
 
-        result, path = _sync_movie_item(
-            item,
-            host,
-            user,
-            password,
-            movies_output,
-            update_existing=update_existing,
-            tmdb_client=tmdb_client,
-            config=config,
-            probe_on_write=True,
-            verify_existing_urls=verify_existing_urls,
-        )
+        try:
+            result, path = _sync_movie_item(
+                item,
+                host,
+                user,
+                password,
+                movies_output,
+                update_existing=update_existing,
+                tmdb_client=tmdb_client,
+                config=config,
+                probe_on_write=True,
+                verify_existing_urls=verify_existing_urls,
+            )
+        except ProviderBusy:
+            # Someone is watching. Leave the title as it is until the next sync.
+            return "skipped", strm_path
         if result in {"probe_failed", "rejected"}:
             reason = "http_rejected" if result == "rejected" else "probe_failed_sync"
             mark_movie_stream_discarded(
