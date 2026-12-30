@@ -1,0 +1,14 @@
+# Changelog
+
+## 3.5.0
+
+First official release, with a ready-made Docker image for Intel/AMD and ARM computers.
+
+- First-run setup in six steps, with a test for every connection.
+- Optional password for the web page, remembered by the browser for 30 days.
+- `.strm` library sync, playback proxy, automatic download of the next episodes, duration check, subtitles search and intro skipping, with Emby, Jellyfin and Silo.
+- Movies that look recorded in a cinema wait for your decision.
+- Optional required audio language.
+- Settings, credentials and the proxy registry can now be read only by the user that runs Palantreel.
+
+Installs made from the source code need `docker compose up -d --build` once.

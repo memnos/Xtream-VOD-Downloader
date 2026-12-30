@@ -2597,14 +2597,22 @@ def _is_under_strm_output_roots(path: str) -> bool:
     return any(real == root or real.startswith(root + os.sep) for root in STRM_OUTPUT_ROOTS)
 
 
+def _is_private(path: str) -> bool:
+    """Settings, credentials and the proxy registry live under DATA_DIR."""
+    data = os.path.realpath(DATA_DIR)
+    real = os.path.realpath(path)
+    return real == data or real.startswith(data + os.sep)
+
+
 def _apply_path_permissions(path: str, uid: int, gid: int) -> None:
     try:
         if os.geteuid() == 0:
             os.chown(path, uid, gid)
+        private = _is_private(path)
         if os.path.isdir(path):
-            os.chmod(path, DIR_MODE)
+            os.chmod(path, 0o700 if private else DIR_MODE)
         else:
-            os.chmod(path, FILE_MODE)
+            os.chmod(path, 0o600 if private else FILE_MODE)
     except OSError:
         pass
 

@@ -56,26 +56,33 @@ Options that affect a single feature live in the **Options** panel of its page. 
 
 ## Quick start (Docker)
 
-### 1. Clone
+You need Docker with Compose, on an Intel/AMD or ARM computer.
+
+### 1. Download one file
 
 ```bash
-git clone https://github.com/memnos/Palantreel.git
-cd Palantreel
+mkdir palantreel && cd palantreel
+curl -LO https://github.com/memnos/Palantreel/releases/latest/download/docker-compose.yml
 ```
 
-### 2. Configure paths
+### 2. Choose the folders (optional)
+
+Without changes, everything stays in this folder. To use other folders, write them in a file named `.env` next to `docker-compose.yml`:
 
 ```bash
-cp .env.example .env
-mkdir -p downloads/movies downloads/tv .data
+TZ=Europe/Rome
+PUID=1000
+PGID=1000
+MOVIES_PATH=/path/to/movies
+TV_PATH=/path/to/tv
+STRM_MOVIES_PATH=/path/to/strm/movies
+STRM_SERIES_PATH=/path/to/strm/series
 ```
 
-Edit `.env` if you want custom host folders or `UI_LANG=it`.
-
-### 3. Run
+### 3. Start
 
 ```bash
-docker compose up -d --build
+docker compose up -d
 ```
 
 Open **http://localhost:8501**
@@ -99,17 +106,24 @@ Every value can be changed later in **Settings**. When it is finished, add the `
 > **Media server on another PC:** use its LAN IP, e.g. `http://192.168.1.10:8096`.  
 > Emby and Jellyfin often use different ports — set each URL accordingly.
 
-### Upgrading from older versions
-
-Configs with the legacy single `media_server` field are migrated automatically on load. If you previously used Jellyfin only, credentials move to the Jellyfin section; Emby-only setups keep Emby enabled.
-
-After pulling new code, rebuild the container:
+### Updating
 
 ```bash
+docker compose pull && docker compose up -d
+```
+
+Reload the page with Ctrl+F5. What changed is in [CHANGELOG.md](CHANGELOG.md). To stay on one version, add for example `PALANTREEL_VERSION=3.5.0` to `.env`.
+
+### Building from the source code
+
+```bash
+git clone https://github.com/memnos/Palantreel.git
+cd Palantreel
+cp .env.example .env
 docker compose up -d --build
 ```
 
-Hard-refresh the browser (Ctrl+F5) and check the sidebar build number.
+This uses the container name `xtream-downloader` and keeps its data in `.data`. After a `git pull`, run the last command again.
 
 ---
 
@@ -201,7 +215,7 @@ See `.env.example` for Docker volume paths.
 ## Security notes
 
 - **Do not expose ports 8501 and 8510 to the internet.** Use a VPN such as Tailscale to reach them from outside.
-- The web UI has no password until you set one in the first-time setup or in **Settings → General** (`UI_PASSWORD` in `.env` takes precedence). Only a hash is stored. If you forget it, set `"password": ""` in `.data/app_settings.json`. It travels unencrypted, so it only protects from other people on your network.
+- The web UI has no password until you set one in the first-time setup or in **Settings → General** (`UI_PASSWORD` in `.env` takes precedence). Only a hash is stored. If you forget it, set `"password": ""` in `app_settings.json`, in the data folder. It travels unencrypted, so it only protects from other people on your network.
 - The playback proxy never asks for a password, because players could not answer: anyone who can reach port 8510 can play your library.
 - Never commit `.data/`, `.env`, or real credentials.
 

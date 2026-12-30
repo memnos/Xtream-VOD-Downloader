@@ -14,5 +14,6 @@ strm-test
 graphify-out
 plugins
 config
+deploy
 test_*.py
 *.swp
