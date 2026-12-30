@@ -17,8 +17,8 @@
 **Yes, if** you have your own Xtream Codes account and a media server, and you want:
 
 - a library with clean titles, without downloading everything;
-- no movies recorded in a cinema, and only the audio language you choose, if you want one;
-- a provider that allows **a single connection** not to block you;
+- movies that look recorded in a cinema held back until you decide, and only the audio language you choose, if you want one;
+- to stay within the limits of a provider that allows **a single connection**;
 - the next episodes downloaded while you watch.
 
 **No, if** you want live TV or a programme guide, several provider accounts together, or a source of content: Palantreel does not have any of these.
