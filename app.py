@@ -19,11 +19,12 @@ from ui_settings import (
     render_maintenance,
     render_proxy_settings,
 )
+from ui_setup import render_setup, setup_needed
 from ui_strm import render_strm_complete_seasons, render_strm_sync_section
 from ui_subtitles import render_subtitle_request_section
 from ui_theme import ICON_PATH, inject_theme, render_brand
 
-APP_VERSION = "3.3.0"
+APP_VERSION = "3.4.0"
 
 
 def _movies_page() -> None:
@@ -83,6 +84,9 @@ def main() -> None:
     ensure_download_tree_permissions()
     inject_theme()
     require_login()
+    if setup_needed():
+        st.navigation([st.Page(render_setup, title=t("page_title"), url_path="setup")], position="hidden").run()
+        return
 
     pages = {}
     navigation = {}

@@ -85,6 +85,7 @@ DISCARDED_MOVIE_STREAMS_FILE = os.environ.get(
     "DISCARDED_MOVIE_STREAMS_FILE",
     os.path.join(DATA_DIR, "discarded_movie_streams.json"),
 )
+APP_SETTINGS_FILE = os.path.join(DATA_DIR, "app_settings.json")
 UI_PREFS_FILE = os.environ.get(
     "UI_PREFS_FILE", os.path.join(DATA_DIR, "ui_prefs.json")
 )
@@ -2952,6 +2953,33 @@ def clear_credentials() -> None:
         os.remove(CREDENTIALS_FILE)
     except OSError:
         pass
+
+
+def load_app_settings() -> dict:
+    """Language, web UI password (hashed) and state of the first-run setup.
+
+    A damaged file raises: reading it as empty would switch the password off.
+    """
+    try:
+        with open(APP_SETTINGS_FILE, encoding="utf-8") as handle:
+            data = json.load(handle)
+    except FileNotFoundError:
+        return {}
+    if not isinstance(data, dict):
+        raise ValueError(f"Not a settings file: {APP_SETTINGS_FILE}")
+    return data
+
+
+_app_settings_lock = threading.Lock()
+
+
+def update_app_settings(**changes) -> None:
+    with _app_settings_lock:
+        data = {**load_app_settings(), **changes}
+        # Swapped in whole, so a page loading meanwhile never sees half a file.
+        temporary = f"{APP_SETTINGS_FILE}.tmp"
+        _save_json_file(temporary, data)
+        os.replace(temporary, APP_SETTINGS_FILE)
 
 
 def default_ui_prefs() -> dict:

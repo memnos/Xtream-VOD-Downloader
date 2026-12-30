@@ -82,19 +82,22 @@ Apri **http://localhost:8501**
 
 ### 4. Configurazione iniziale
 
-1. Inserisci host, username e password **Xtream** in **Impostazioni → Connessioni**.
-2. Nella stessa pagina, scheda **Emby**, **Jellyfin** o **Silo**: spunta **Monitora**, compila URL / API key / username, usa **Prova connessione** e salva.
-3. In **Automazioni → Download automatico** apri **Opzioni**, abilita il **download automatico** e salva.
+Alla prima apertura della pagina, una procedura in sei passi chiede:
+
+1. Lingua e una password facoltativa per la pagina web.
+2. L'account del fornitore **Xtream**, che viene provato prima di proseguire.
+3. Il media server: **Silo**, **Jellyfin** o **Emby** (facoltativo).
+4. Una chiave gratuita [TMDB](https://www.themoviedb.org/settings/api) (facoltativa) e la lingua audio richiesta, se ne vuoi una.
+5. Il nome o l'IP con cui i player raggiungono questo computer.
+6. Le categorie da tenere, poi la prima sincronizzazione.
+
+Tutto si può cambiare dopo in **Impostazioni**. Alla fine aggiungi le cartelle `.strm` al media server come librerie. Per scaricare da solo gli episodi successivi, attivalo in **Automazioni → Download automatico → Opzioni**.
 
 La **Home** mostra un punto verde quando un server è abilitato, configurato, il watcher è attivo e il download automatico è acceso. Il punto grigio significa che quel server non viene monitorato.
 
 > **Media server sulla stessa macchina:** `network_mode: host` permette di usare `http://localhost:8096`.  
 > **Media server su altro PC:** usa l'IP LAN, es. `http://192.168.1.10:8096`.  
 > Emby e Jellyfin spesso usano porte diverse — imposta l'URL corretto per ciascuno.
-
-4. In **Impostazioni → Connessioni → TMDB** inserisci una chiave gratuita [TMDB](https://www.themoviedb.org/settings/api).
-5. In **Impostazioni → Proxy di riproduzione** indica il nome o l'IP con cui i player raggiungono questo computer, poi avvia **Libreria → Sincronizzazione**.
-6. Aggiungi le cartelle `.strm` al media server come librerie.
 
 ### Aggiornamento da versioni precedenti
 
@@ -178,7 +181,7 @@ Vedi `.env.example` per i percorsi Docker.
 ## Sicurezza
 
 - **Non esporre le porte 8501 e 8510 su internet.** Per usarle da fuori serve una VPN, per esempio Tailscale.
-- L'interfaccia web non ha password finché non imposti `UI_PASSWORD` in `.env`. Viaggia in chiaro, quindi protegge solo dalle altre persone in rete.
+- L'interfaccia web non ha password finché non la imposti nella configurazione iniziale o in **Impostazioni → Generali** (`UI_PASSWORD` in `.env` ha la precedenza). Viene salvato solo un hash. Se la dimentichi, scrivi `"password": ""` in `.data/app_settings.json`. Viaggia in chiaro, quindi protegge solo dalle altre persone in rete.
 - Il proxy di riproduzione non chiede mai una password, perché i player non saprebbero rispondere: chi raggiunge la porta 8510 può riprodurre la tua libreria.
 - Non pubblicare mai `.data/`, `.env` o credenziali vere.
 
