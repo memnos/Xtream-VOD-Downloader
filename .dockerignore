@@ -15,5 +15,6 @@ graphify-out
 plugins
 config
 deploy
+docs
 tests
 *.swp
