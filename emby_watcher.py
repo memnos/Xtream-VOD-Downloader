@@ -1222,7 +1222,7 @@ class AutoDownloadWatcher:
                         config=config,
                         from_episode=1,
                         prefer_forced=bool(config.get("auto_subs_prefer_forced", True)),
-                        language=str(config.get("auto_subs_language") or "it"),
+                        language=str(config.get("auto_subs_language") or "en"),
                         log=self._log,
                         verify_playback_info=xtream_ok,
                         all_seasons=True,

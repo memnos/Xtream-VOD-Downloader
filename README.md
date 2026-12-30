@@ -23,7 +23,12 @@ Formerly *Xtream VOD Downloader*. The container, folders and settings keep their
 
 Additional capabilities:
 
-- **Dual media server support** — monitor Emby, Jellyfin, or both at the same time
+- **`.strm` library sync**: writes the provider's movies and series as `.strm` files, on demand or every night
+- **Playback proxy** (port 8510): the `.strm` files point at this computer, so provider credentials are not written in them and the provider address can change
+- **Cinema-recording filter**: holds back movies that look recorded in a cinema until you decide or a good version arrives
+- **One connection at a time**: requests to the provider take turns, and pause when it blocks the address
+- **Duration check**, subtitles search and intro skipping
+- **Emby, Jellyfin and Silo**, one or more at the same time
 - **Traffic-light status** — see at a glance which servers are actively monitored on Home
 - **Connection test** — verify Emby/Jellyfin URL, API key, and username before saving
 - Download progress bar (manual and automatic modes)
@@ -61,7 +66,7 @@ cd Palantreel
 
 ```bash
 cp .env.example .env
-mkdir -p downloads/movies downloads/tv downloads/tv2 .data
+mkdir -p downloads/movies downloads/tv .data
 ```
 
 Edit `.env` if you want custom host folders or `UI_LANG=it`.
@@ -85,6 +90,10 @@ Open **http://localhost:8501**
 > **Media server on the same machine:** `network_mode: host` in `docker-compose.yml` lets the container use `http://localhost:8096`.  
 > **Media server on another PC:** use its LAN IP, e.g. `http://192.168.1.10:8096`.  
 > Emby and Jellyfin often use different ports — set each URL accordingly.
+
+5. In **Settings → Connections → TMDB** add a free [TMDB](https://www.themoviedb.org/settings/api) key.
+6. In **Settings → Playback proxy** set the name or IP your players use to reach this computer, then run **Library → `.strm` sync**.
+7. Add the `.strm` folders to your media server as libraries.
 
 ### Upgrading from older versions
 
@@ -151,9 +160,10 @@ source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 
 export DATA_DIR=./.data
-mkdir -p .data downloads/movies downloads/tv downloads/tv2
+mkdir -p .data downloads/movies downloads/tv
 
 python watcher_daemon.py &
+python stream_proxy.py &
 streamlit run app.py
 ```
 
@@ -166,6 +176,11 @@ Requires **ffmpeg** and **yt-dlp** on `PATH`.
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `UI_LANG` | `en` | Interface language (`en` or `it`) |
+| `UI_PASSWORD` | — | Password for the web UI (empty = none) |
+| `STREAM_PROXY_HOST` | — | Name or IP that players use to reach this computer |
+| `TMDB_API_KEY` | — | TMDB key, for titles, years and release dates |
+| `TMDB_LANGUAGE` | `en-US` | Language of TMDB titles |
+| `OPENSUBTITLES_API_KEY` | — | Key for the subtitles search |
 | `DATA_DIR` | `/app/.data` | Config and state directory |
 | `PUID` / `PGID` | `1000` | File ownership for downloads |
 | `EMBY_URL` | — | Optional default Emby URL |
@@ -181,9 +196,14 @@ See `.env.example` for Docker volume paths.
 
 ## Security notes
 
+- **Do not expose ports 8501 and 8510 to the internet.** Use a VPN such as Tailscale to reach them from outside.
+- The web UI has no password unless you set `UI_PASSWORD` in `.env`. It travels unencrypted, so it only protects from other people on your network.
+- The playback proxy never asks for a password, because players could not answer: anyone who can reach port 8510 can play your library.
 - Never commit `.data/`, `.env`, or real credentials.
-- API keys and passwords stay on your server.
-- The app downloads only content you are entitled to access via your provider.
+
+## Legal
+
+Palantreel contains no movies, series, channels or subscriptions, and does not suggest where to get them. It only works with a provider account you already have. Use it only with content you are entitled to access. It is not affiliated with Xtream Codes, Emby, Jellyfin, Silo, TMDB or OpenSubtitles.
 
 ---
 

@@ -21,8 +21,7 @@ from core import (
     xtream_playback_blocks_extra_streams,
 )
 
-# Public API key embedded in Jellyfin Open Subtitles plugin.
-DEFAULT_OPENSUBTITLES_API_KEY = "gUCLWGoAg2PmyseoTM0INFFVPcDCeDlT"
+DEFAULT_SUBTITLE_LANGUAGE = "en"
 DEFAULT_OPENSUBTITLES_UA = "xdownloader 1.0.0"
 OPENSUBTITLES_BASE = "https://api.opensubtitles.com/api/v1"
 
@@ -78,7 +77,7 @@ def load_opensubtitles_credentials(config: dict | None = None) -> dict:
     api_key = str(
         cfg.get("opensubtitles_api_key")
         or os.environ.get("OPENSUBTITLES_API_KEY")
-        or DEFAULT_OPENSUBTITLES_API_KEY
+        or ""
     ).strip()
     xml_path = str(
         cfg.get("opensubtitles_jf_config")
@@ -114,9 +113,11 @@ def load_opensubtitles_credentials(config: dict | None = None) -> dict:
 def opensubtitles_login(creds: dict) -> str:
     user = creds.get("username") or ""
     password = creds.get("password") or ""
-    api_key = creds.get("api_key") or DEFAULT_OPENSUBTITLES_API_KEY
+    api_key = creds.get("api_key") or ""
     if not user or not password:
         raise RuntimeError("OpenSubtitles: username/password mancanti")
+    if not api_key:
+        raise RuntimeError("OpenSubtitles: API key mancante (Impostazioni → Connessioni)")
     cache_key = f"{user}|{api_key}"
     now = time.time()
     with _token_lock:
@@ -185,7 +186,7 @@ def search_episode_subtitles(
     tmdb_id: int,
     season: int,
     episode: int,
-    languages: str = "it",
+    languages: str = DEFAULT_SUBTITLE_LANGUAGE,
     foreign_parts_only: bool | None = None,
 ) -> list[dict]:
     params = opensubtitles_search_params(
@@ -216,7 +217,7 @@ def search_movie_subtitles(
     token: str,
     api_key: str,
     tmdb_id: int,
-    languages: str = "it",
+    languages: str = DEFAULT_SUBTITLE_LANGUAGE,
     foreign_parts_only: bool | None = None,
 ) -> list[dict]:
     params = opensubtitles_search_params(
@@ -286,8 +287,8 @@ def _is_forced_entry(entry: dict) -> bool:
     return "forced" in blob or "foreign" in blob
 
 
-def pick_best_italian_subtitle(entries: list[dict], *, prefer_forced: bool = True) -> tuple[dict | None, bool]:
-    """Return (entry, is_forced). Prefer forced/foreign-parts, else full Italian."""
+def pick_best_subtitle(entries: list[dict], *, prefer_forced: bool = True) -> tuple[dict | None, bool]:
+    """Return (entry, is_forced). Prefer forced/foreign-parts, else full."""
     if not entries:
         return None, False
     forced = [e for e in entries if _is_forced_entry(e)]
@@ -478,28 +479,29 @@ def sidecar_paths_for_strm(strm_path: str, *, forced: bool) -> list[str]:
     ]
 
 
-def has_italian_sidecar(strm_path: str, *, accept_full: bool = True) -> tuple[bool, bool]:
-    """Return (has_any_ita, has_forced)."""
-    has_forced = False
-    has_full = False
-    for path in sidecar_paths_for_strm(strm_path, forced=True):
-        if os.path.isfile(path) and os.path.getsize(path) > 20:
-            has_forced = True
-            break
-    if accept_full:
-        for path in sidecar_paths_for_strm(strm_path, forced=False):
-            if os.path.isfile(path) and os.path.getsize(path) > 20:
-                has_full = True
-                break
-    return (has_forced or has_full), has_forced
+def existing_sidecars(strm_path: str, *, language: str) -> tuple[bool, bool]:
+    """Return (has_any, has_forced) for the files of one language beside the strm."""
+    has_forced = has_language_sidecar(strm_path, language=language, forced=True)
+    return has_forced or has_language_sidecar(strm_path, language=language, forced=False), has_forced
+
+
+_THREE_LETTER = {"it": "ita", "en": "eng", "es": "spa", "fr": "fre", "de": "ger", "pt": "por"}
 
 
 def language_tags(language: str) -> tuple[str, ...]:
     """Filename tags for a subtitle language. Italian keeps the existing ita/it names."""
-    lang = (language or "it").strip().lower()
+    lang = (language or DEFAULT_SUBTITLE_LANGUAGE).strip().lower()
     if lang in {"it", "ita", "italian"}:
         return ("ita", "it")
+    if lang in {"en", "eng", "english"}:
+        return ("en", "eng")
     return (lang,)
+
+
+def media_server_language(language: str) -> str:
+    """Three-letter code used by Jellyfin, or the code as given when it is not listed."""
+    lang = (language or DEFAULT_SUBTITLE_LANGUAGE).strip().lower()
+    return _THREE_LETTER.get(lang, lang)
 
 
 def sidecar_paths_for_language(strm_path: str, *, language: str, forced: bool) -> list[str]:
@@ -607,7 +609,7 @@ def write_sidecar(strm_path: str, text: str, *, forced: bool) -> str:
     return target
 
 
-def jellyfin_search_remote_subs(client, item_id: str, language: str = "ita") -> list[dict]:
+def jellyfin_search_remote_subs(client, item_id: str, language: str = DEFAULT_SUBTITLE_LANGUAGE) -> list[dict]:
     data = client._get(f"/Items/{item_id}/RemoteSearch/Subtitles/{language}")  # noqa: SLF001
     if isinstance(data, list):
         return [x for x in data if isinstance(x, dict)]
@@ -628,7 +630,7 @@ def jellyfin_attach_subtitle_file(
     item_id: str,
     srt_path: str,
     *,
-    language: str = "ita",
+    language: str = DEFAULT_SUBTITLE_LANGUAGE,
     forced: bool = False,
 ) -> bool:
     """Attach an on-disk SRT to a JF item via the JSON subtitle upload API.
@@ -648,7 +650,7 @@ def jellyfin_attach_subtitle_file(
         return False
     if len(raw) < 20:
         return False
-    lang = "ita" if language in {"it", "ita"} else language
+    lang = media_server_language(language)
     fmt = "srt"
     lower = srt_path.lower()
     if lower.endswith(".vtt"):
@@ -756,7 +758,7 @@ def jellyfin_publish_http_subtitle(
     item_id: str,
     jf_path: str,
     sub_http_url: str,
-    language: str = "ita",
+    language: str = DEFAULT_SUBTITLE_LANGUAGE,
     duration_sec: float = 0.0,
     size: int = 0,
     user_id: str = "",
@@ -808,7 +810,7 @@ def jellyfin_publish_http_subtitle(
         return True
 
     streams = _ensure_video_stream(_copy_non_subtitle_streams(item))
-    lang = "ita" if language in {"it", "ita"} else language
+    lang = media_server_language(language)
     streams.append(
         {
             "Index": len(streams),
@@ -818,7 +820,7 @@ def jellyfin_publish_http_subtitle(
             "IsExternal": True,
             "IsDefault": True,
             "Path": sub_http_url,
-            "Title": "Italian",
+            "Title": "Italian" if lang == "ita" else lang,
         }
     )
     ticks = int(item.get("RunTimeTicks") or 0)
@@ -860,7 +862,7 @@ def jellyfin_publish_http_subtitle(
     return True
 
 
-def _jellyfin_pick_italian(entries: list[dict], *, prefer_forced: bool) -> tuple[dict | None, bool]:
+def _jellyfin_pick_subtitle(entries: list[dict], *, prefer_forced: bool) -> tuple[dict | None, bool]:
     forced = [e for e in entries if e.get("Forced") is True or e.get("IsForced") is True]
     if prefer_forced and forced:
         return forced[0], True
@@ -880,7 +882,7 @@ def _publish_http_sub_for_strm(
     strm_path: str,
     season: int,
     episode: int,
-    language: str = "it",
+    language: str = DEFAULT_SUBTITLE_LANGUAGE,
     config: dict | None = None,
     log: LogFn | None = None,
     verify_playback_info: bool = True,
@@ -966,7 +968,7 @@ def _publish_http_sub_for_strm(
     return False
 
 
-def ensure_italian_subs_for_strm(
+def ensure_subs_for_strm(
     *,
     strm_path: str,
     season: int,
@@ -976,13 +978,13 @@ def ensure_italian_subs_for_strm(
     client=None,
     item_id: str = "",
     prefer_forced: bool = True,
-    language: str = "it",
+    language: str = DEFAULT_SUBTITLE_LANGUAGE,
     log: LogFn | None = None,
     refresh_paths: bool = True,
     verify_playback_info: bool = True,
     user_id: str = "",
 ) -> dict:
-    """Ensure Italian sidecar next to strm: forced if available, else full."""
+    """Ensure a sidecar in the given language next to strm: forced if available, else full."""
     result = {
         "ok": False,
         "skipped": False,
@@ -994,7 +996,7 @@ def ensure_italian_subs_for_strm(
     if not strm_path or not os.path.isfile(strm_path):
         result["error"] = "strm_missing"
         return result
-    has_any, has_forced = has_italian_sidecar(strm_path)
+    has_any, has_forced = existing_sidecars(strm_path, language=language)
     if has_forced or (has_any and not prefer_forced):
         result["ok"] = True
         result["skipped"] = True
@@ -1008,7 +1010,9 @@ def ensure_italian_subs_for_strm(
                     f"(riproduzione strm in corso)",
                 )
             else:
-                for path in sidecar_paths_for_strm(strm_path, forced=has_forced):
+                for path in sidecar_paths_for_language(
+                    strm_path, language=language, forced=has_forced
+                ):
                     if os.path.isfile(path):
                         if jellyfin_attach_subtitle_file(
                             client, item_id, path, language=language, forced=has_forced
@@ -1053,7 +1057,7 @@ def ensure_italian_subs_for_strm(
                     languages=language,
                     foreign_parts_only=True,
                 )
-            pick, is_forced = pick_best_italian_subtitle(entries, prefer_forced=True)
+            pick, is_forced = pick_best_subtitle(entries, prefer_forced=True)
             text = ""
             source = "opensubtitles"
             if pick:
@@ -1091,7 +1095,7 @@ def ensure_italian_subs_for_strm(
                     languages=language,
                     foreign_parts_only=False,
                 )
-                pick, is_forced = pick_best_italian_subtitle(entries, prefer_forced=False)
+                pick, is_forced = pick_best_subtitle(entries, prefer_forced=False)
                 is_forced = False
                 file_id = _pick_file_id(pick) if pick else None
                 if file_id:
@@ -1120,7 +1124,9 @@ def ensure_italian_subs_for_strm(
                             user_id=user_id,
                         )
                     return result
-                out = write_sidecar(strm_path, text, forced=bool(is_forced))
+                out = write_language_sidecar(
+                    strm_path, text, language=language, forced=bool(is_forced)
+                )
                 result["ok"] = True
                 result["forced"] = bool(is_forced)
                 result["path"] = out
@@ -1129,7 +1135,7 @@ def ensure_italian_subs_for_strm(
                 _log(
                     log,
                     f"Sottotitoli S{season:02d}E{episode:02d}: "
-                    f"{'forced' if is_forced else 'full'} IT{via} → {os.path.basename(out)}",
+                    f"{'forced' if is_forced else 'full'} {language.upper()}{via} → {os.path.basename(out)}",
                 )
                 if client is not None and item_id:
                     if jellyfin_attach_subtitle_file(
@@ -1166,9 +1172,9 @@ def ensure_italian_subs_for_strm(
     # 2) Fallback: Jellyfin remote search (usually full IT only)
     if client is not None and item_id and not xtream_playback_blocks_extra_streams():
         try:
-            lang = "ita" if language in {"it", "ita"} else language
+            lang = media_server_language(language)
             entries = jellyfin_search_remote_subs(client, item_id, lang)
-            pick, is_forced = _jellyfin_pick_italian(entries, prefer_forced=prefer_forced)
+            pick, is_forced = _jellyfin_pick_subtitle(entries, prefer_forced=prefer_forced)
             if pick and pick.get("Id"):
                 # JF writes beside the media item (strm folder) when permitted.
                 before = set()
@@ -1180,7 +1186,7 @@ def ensure_italian_subs_for_strm(
                 after = set(os.listdir(season_dir)) if os.path.isdir(season_dir) else set()
                 new_files = sorted(after - before)
                 # Prefer our naming if JF wrote something else / nothing usable.
-                has_any2, has_forced2 = has_italian_sidecar(strm_path)
+                has_any2, has_forced2 = existing_sidecars(strm_path, language=language)
                 if has_any2:
                     result["ok"] = True
                     result["forced"] = has_forced2
@@ -1189,7 +1195,7 @@ def ensure_italian_subs_for_strm(
                     _log(
                         log,
                         f"Sottotitoli S{season:02d}E{episode:02d}: via Jellyfin "
-                        f"({'forced' if has_forced2 else 'full'} IT)",
+                        f"({'forced' if has_forced2 else 'full'} {language.upper()})",
                     )
                     _publish_http_sub_for_strm(
                         client,
@@ -1212,7 +1218,9 @@ def ensure_italian_subs_for_strm(
                             try:
                                 with open(src, "r", encoding="utf-8", errors="replace") as fh:
                                     text = fh.read()
-                                out = write_sidecar(strm_path, text, forced=bool(is_forced))
+                                out = write_language_sidecar(
+                    strm_path, text, language=language, forced=bool(is_forced)
+                )
                                 if os.path.abspath(src) != os.path.abspath(out):
                                     try:
                                         os.remove(src)
@@ -1240,7 +1248,7 @@ def ensure_italian_subs_for_strm(
         result["source"] = "existing"
         return result
     result["error"] = "not_found"
-    _log(log, f"Sottotitoli S{season:02d}E{episode:02d}: nessun IT trovato")
+    _log(log, f"Sottotitoli S{season:02d}E{episode:02d}: nessun sottotitolo {language.upper()} trovato")
     return result
 
 
@@ -1266,7 +1274,7 @@ def ensure_season_subtitles(
     config: dict,
     from_episode: int = 1,
     prefer_forced: bool = True,
-    language: str = "it",
+    language: str = DEFAULT_SUBTITLE_LANGUAGE,
     log: LogFn | None = None,
     verify_playback_info: bool = True,
     all_seasons: bool = False,
@@ -1309,7 +1317,7 @@ def ensure_season_subtitles(
             summary["failed"] += 1
             summary["episodes"].append({"episode": ep_num, "error": "strm_unmapped"})
             continue
-        info = ensure_italian_subs_for_strm(
+        info = ensure_subs_for_strm(
             strm_path=strm,
             season=ep_season,
             episode=ep_num,
@@ -1559,7 +1567,7 @@ def subtitle_job_kwargs(strm_path: str) -> dict:
 
 
 def queue_forced_subs_for_new_movies(
-    paths: list[str], *, language: str = "it", kind: str = "movies"
+    paths: list[str], *, language: str = DEFAULT_SUBTITLE_LANGUAGE, kind: str = "movies"
 ) -> str:
     """Queue a forced-only search for strm files that were just created or updated."""
     label = "episodes" if kind == "episodes" else "movies"
@@ -1591,16 +1599,6 @@ def queue_forced_subs_for_new_movies(
     return f"Forced subtitle search queued for {len(unique)} new {label}"
 
 
-_LIBRARY_PREFIXES = (
-    "/mnt/union/Movies",
-    "/mnt/wsl/union/Movies",
-    "/mnt/wsl/HDD1/Movies",
-    "/mnt/union/Serie_Tv",
-    "/mnt/wsl/union/Serie_Tv",
-    "/mnt/wsl/HDD1/Serie_Tv",
-)
-
-
 def resolve_server_media_path(
     path: str,
     *,
@@ -1611,9 +1609,9 @@ def resolve_server_media_path(
 ) -> str | None:
     """Turn a Silo/Emby/Jellyfin path into a file this container can write beside.
 
-    Silo stores the union path (`/mnt/union/...`). The container mounts the local
-    branch and the strm branch separately, so the same relative path is tried
-    on both.
+    The server may see the library under any mount point, and the container mounts
+    the local and the strm folders separately, so the end of the path is looked up
+    in each of them.
     """
     from core import (
         DOWNLOAD_MOVIES_PATH,
@@ -1630,13 +1628,13 @@ def resolve_server_media_path(
         return mapped
     movies = movie_roots or (DOWNLOAD_MOVIES_PATH, STRM_OUTPUT_MOVIES_PATH)
     series = series_roots or (DOWNLOAD_TV_PATH, STRM_OUTPUT_SERIES_PATH)
-    for prefix in _LIBRARY_PREFIXES:
-        if raw != prefix and not raw.startswith(prefix + "/"):
-            continue
-        rel = raw[len(prefix) :]
-        roots = movies if prefix.rstrip("/").endswith("Movies") else series
-        for root in roots:
-            candidate = root.rstrip("/") + rel
+    # Longest tail first, so the folder of the title always takes part in the match.
+    parts = [part for part in raw.split("/") if part]
+    if ".." in parts:
+        return None
+    for start in range(1, len(parts) - 1):
+        for root in (*movies, *series):
+            candidate = os.path.join(root, *parts[start:])
             if os.path.isfile(candidate):
                 return candidate
     return None

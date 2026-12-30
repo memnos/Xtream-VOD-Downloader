@@ -156,7 +156,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "stream_proxy_host": "Playback proxy host",
         "stream_proxy_host_help": (
-            "Hostname or IP the Apple TV can reach (LAN e.g. 192.168.1.153, or Tailscale name e.g. media). "
+            "Hostname or IP the Apple TV can reach (LAN e.g. 192.168.1.10, or Tailscale name e.g. media). "
             "Must resolve from the TV; with WSL2 also forward port 8510 via Windows portproxy."
         ),
         "stream_proxy_port": "Playback proxy port",
@@ -361,24 +361,24 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Off (default): delete intro-cache samples once every remaining episode has Skip. "
             "On: keep .proxysource files for proxy/local use, then delete when every episode is played."
         ),
-        "auto_subs_enabled": "Auto-download Italian subtitles",
+        "auto_subs_enabled": "Auto-download subtitles",
         "auto_subs_help": (
             "On episode play, download subtitles for every episode of that series. "
-            "Writes `.ita.forced.srt` or `.ita.srt` next to the `.strm` (strm branch). "
+            "Writes them next to the `.strm`, for example `.en.srt` or `.en.forced.srt`. "
             "A new movie, or an updated movie that has no forced file, gets one when it exists. "
             "A new episode gets a forced subtitle when its .strm is created. "
             "If Italian forced is missing, English forced/foreign-parts are translated with DeepL Free. "
             "A movie with no Italian audio is not written; the next sync adds it when Italian audio is there."
         ),
-        "auto_subs_prefer_forced": "Prefer forced Italian, else full Italian",
+        "auto_subs_prefer_forced": "Prefer forced subtitles, else full",
         "auto_subs_prefer_forced_help": (
-            "OpenSubtitles Italian forced/foreign-parts first; if missing, English forced "
-            "translated via DeepL Free; otherwise full Italian. "
+            "Forced/foreign-parts from OpenSubtitles first, otherwise full. For Italian, a missing "
+            "forced file is translated from the English one with DeepL Free. "
             "Jellyfin remote search rarely marks Forced correctly, so OpenSubtitles credentials "
             "are recommended."
         ),
         "auto_subs_language": "Subtitle language code",
-        "auto_subs_language_help": "OpenSubtitles language (default: it).",
+        "auto_subs_language_help": "OpenSubtitles code, for example en, it, fr (default: en).",
         "opensubtitles_help": (
             "Optional if Jellyfin Open Subtitles plugin credentials are readable on this host. "
             "Forced Italian usually requires the OpenSubtitles.com API (not JF search alone)."
@@ -386,7 +386,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "opensubtitles_username": "OpenSubtitles username",
         "opensubtitles_password": "OpenSubtitles password",
         "opensubtitles_api_key": "OpenSubtitles API key",
-        "opensubtitles_api_key_help": "Defaults to the Jellyfin plugin key if left empty.",
+        "opensubtitles_api_key_help": "Free key from opensubtitles.com (API consumers). Needed for subtitle search.",
         "deepl_help": (
             "When Italian forced subtitles are missing, download English forced / foreign-parts-only "
             "from OpenSubtitles and translate them with DeepL Free (~500k characters/month). "
@@ -829,6 +829,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "series_default": "Series",
         # Navigation, page headers and settings
         "page_title": "Palantreel",
+        "login_password": "Password",
+        "login_submit": "Sign in",
+        "login_wrong": "Wrong password.",
         "enter_creds": "Add your Xtream credentials in Settings → Connections to start.",
         "nav_home": "Home",
         "nav_catalog": "Catalog",
@@ -1076,7 +1079,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "stream_proxy_host": "Host proxy riproduzione",
         "stream_proxy_host_help": (
-            "Hostname o IP raggiungibile dall'Apple TV (LAN es. 192.168.1.153, o nome Tailscale es. media). "
+            "Hostname o IP raggiungibile dall'Apple TV (LAN es. 192.168.1.10, o nome Tailscale es. media). "
             "Deve risolvere dalla TV; con WSL2 inoltra anche la porta 8510 via portproxy Windows."
         ),
         "stream_proxy_port": "Porta proxy riproduzione",
@@ -1279,23 +1282,23 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Spento (default): cancella i sample in intro-cache quando tutti gli episodi rimanenti hanno Skip. "
             "Acceso: tiene i .proxysource, poi li cancella quando tutti gli episodi risultano visti."
         ),
-        "auto_subs_enabled": "Download automatico sottotitoli italiani",
+        "auto_subs_enabled": "Download automatico sottotitoli",
         "auto_subs_help": (
             "Alla riproduzione di un episodio, scarica i sottotitoli per tutti gli episodi della serie. "
-            "Scrive `.ita.forced.srt` o `.ita.srt` accanto allo `.strm` (branch strm). "
+            "Li scrive accanto allo `.strm`, per esempio `.ita.srt` o `.ita.forced.srt`. "
             "Un film nuovo, o un film aggiornato senza forced, lo riceve se esiste. "
             "Un episodio nuovo lo riceve quando viene creato lo .strm. "
             "Se manca il forced italiano, traduce forced/foreign-parts inglesi con DeepL Free. "
             "Un film senza audio italiano non viene scritto; il sync successivo lo aggiunge quando c'è l'audio italiano."
         ),
-        "auto_subs_prefer_forced": "Preferisci forced italiani, altrimenti italiani completi",
+        "auto_subs_prefer_forced": "Preferisci i forced, altrimenti completi",
         "auto_subs_prefer_forced_help": (
-            "Prima forced/foreign-parts italiani su OpenSubtitles; se mancano, forced inglesi "
-            "tradotti con DeepL Free; altrimenti italiano completo. "
+            "Prima forced/foreign-parts su OpenSubtitles, altrimenti completi. Per l'italiano, se manca "
+            "il forced viene tradotto quello inglese con DeepL Free. "
             "La ricerca remota di Jellyfin raramente segna Forced correttamente: meglio OpenSubtitles."
         ),
         "auto_subs_language": "Codice lingua sottotitoli",
-        "auto_subs_language_help": "Lingua OpenSubtitles (default: it).",
+        "auto_subs_language_help": "Codice OpenSubtitles, per esempio en, it, fr (predefinito: en).",
         "opensubtitles_help": (
             "Opzionale se le credenziali del plugin Open Subtitles di Jellyfin sono leggibili "
             "su questo host. I forced italiani di solito richiedono l'API OpenSubtitles.com."
@@ -1303,7 +1306,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "opensubtitles_username": "Username OpenSubtitles",
         "opensubtitles_password": "Password OpenSubtitles",
         "opensubtitles_api_key": "API key OpenSubtitles",
-        "opensubtitles_api_key_help": "Se vuoto, usa la chiave del plugin Jellyfin.",
+        "opensubtitles_api_key_help": "Chiave gratuita da opensubtitles.com (API consumers). Serve per cercare i sottotitoli.",
         "deepl_help": (
             "Se manca il forced italiano, scarica forced / foreign-parts-only inglesi da OpenSubtitles "
             "e li traduce con DeepL Free (~500k caratteri/mese). "
@@ -1749,6 +1752,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "series_default": "Serie",
         # Navigation, page headers and settings
         "page_title": "Palantreel",
+        "login_password": "Password",
+        "login_submit": "Entra",
+        "login_wrong": "Password errata.",
         "enter_creds": "Inserisci le credenziali Xtream in Impostazioni → Connessioni per iniziare.",
         "nav_home": "Home",
         "nav_catalog": "Catalogo",

@@ -107,9 +107,12 @@ def render_subtitle_request_section() -> None:
             format_func=_hit_label,
         )
 
-    italian = st.checkbox(t("subs_lang_it"), value=True, key="subs_lang_it")
+    preferred = str(config.get("auto_subs_language") or "en").strip().lower()
+    prefers_italian = preferred in {"it", "ita"}
+    italian = st.checkbox(t("subs_lang_it"), value=prefers_italian, key="subs_lang_it")
     other = st.text_input(
         t("subs_lang_other"),
+        value="" if prefers_italian else preferred,
         key="subs_lang_other",
         help=t("subs_lang_other_help"),
     )

@@ -647,7 +647,7 @@ def _build_tmdb_client(config: dict | None = None) -> TmdbClient | None:
         return None
     return TmdbClient(
         api_key,
-        language=str(config.get("tmdb_language") or os.environ.get("TMDB_LANGUAGE") or "it-IT"),
+        language=str(config.get("tmdb_language") or os.environ.get("TMDB_LANGUAGE") or "en-US"),
         rate_limit=int(config.get("tmdb_rate_limit") or 40),
     )
 

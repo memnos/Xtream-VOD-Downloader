@@ -3025,11 +3025,11 @@ def default_auto_download_config() -> dict:
         "auto_intro_skip_keep_until_watched": False,
         "auto_subs_enabled": False,
         "auto_subs_prefer_forced": True,
-        "auto_subs_language": "it",
+        "auto_subs_language": "en",
         "opensubtitles_username": os.environ.get("OPENSUBTITLES_USERNAME", ""),
         "opensubtitles_password": os.environ.get("OPENSUBTITLES_PASSWORD", ""),
         "opensubtitles_api_key": os.environ.get(
-            "OPENSUBTITLES_API_KEY", "gUCLWGoAg2PmyseoTM0INFFVPcDCeDlT"
+            "OPENSUBTITLES_API_KEY", ""
         ),
         "opensubtitles_jf_config": os.environ.get(
             "OPENSUBTITLES_JF_CONFIG",
@@ -3098,12 +3098,12 @@ def _migrate_auto_download_config(merged: dict, raw: dict | None = None) -> dict
     merged.setdefault("auto_intro_skip_keep_until_watched", False)
     merged.setdefault("auto_subs_enabled", False)
     merged.setdefault("auto_subs_prefer_forced", True)
-    merged.setdefault("auto_subs_language", "it")
+    merged.setdefault("auto_subs_language", "en")
     merged.setdefault("opensubtitles_username", "")
     merged.setdefault("opensubtitles_password", "")
     merged.setdefault(
         "opensubtitles_api_key",
-        "gUCLWGoAg2PmyseoTM0INFFVPcDCeDlT",
+        "",
     )
     merged.setdefault(
         "opensubtitles_jf_config",
@@ -3133,11 +3133,11 @@ def _migrate_auto_download_config(merged: dict, raw: dict | None = None) -> dict
     )
     merged["auto_subs_enabled"] = bool(merged.get("auto_subs_enabled"))
     merged["auto_subs_prefer_forced"] = bool(merged.get("auto_subs_prefer_forced", True))
-    merged["auto_subs_language"] = str(merged.get("auto_subs_language") or "it").strip() or "it"
+    merged["auto_subs_language"] = str(merged.get("auto_subs_language") or "en").strip() or "en"
     merged["opensubtitles_username"] = str(merged.get("opensubtitles_username") or "").strip()
     merged["opensubtitles_password"] = str(merged.get("opensubtitles_password") or "").strip()
     merged["opensubtitles_api_key"] = str(
-        merged.get("opensubtitles_api_key") or "gUCLWGoAg2PmyseoTM0INFFVPcDCeDlT"
+        merged.get("opensubtitles_api_key") or ""
     ).strip()
     merged["opensubtitles_jf_config"] = str(merged.get("opensubtitles_jf_config") or "").strip()
     merged["deepl_api_key"] = str(merged.get("deepl_api_key") or "").strip()
@@ -3254,7 +3254,7 @@ def default_strm_sync_config() -> dict:
         "use_tmdb": False,
         "filter_tmdb_episodes": True,
         "tmdb_api_key": os.environ.get("TMDB_API_KEY", ""),
-        "tmdb_language": os.environ.get("TMDB_LANGUAGE", "it-IT"),
+        "tmdb_language": os.environ.get("TMDB_LANGUAGE", "en-US"),
         "tmdb_rate_limit": int(os.environ.get("TMDB_RATE_LIMIT", "40")),
         "exclude_terms": [],
         "exclude_adult": True,

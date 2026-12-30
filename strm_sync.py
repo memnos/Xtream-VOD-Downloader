@@ -2043,7 +2043,7 @@ def _build_tmdb_client(config: dict) -> TmdbClient | None:
         return None
     return TmdbClient(
         api_key,
-        language=str(config.get("tmdb_language") or "it-IT"),
+        language=str(config.get("tmdb_language") or "en-US"),
         rate_limit=int(config.get("tmdb_rate_limit") or 40),
     )
 
@@ -2275,7 +2275,7 @@ def run_strm_sync(host: str, user: str, password: str, config: dict | None = Non
                     ),
                 )
             subtitle_language = str(
-                load_auto_download_config().get("auto_subs_language") or "it"
+                load_auto_download_config().get("auto_subs_language") or "en"
             )
             subtitle_movie_paths = forced_subtitle_paths(
                 new_movie_strm_paths,
@@ -2681,7 +2681,7 @@ def run_strm_sync(host: str, user: str, password: str, config: dict | None = Non
                     note = queue_forced_subs_for_new_movies(
                         list(dict.fromkeys(new_episode_strm_paths)),
                         language=str(
-                            load_auto_download_config().get("auto_subs_language") or "it"
+                            load_auto_download_config().get("auto_subs_language") or "en"
                         ),
                         kind="episodes",
                     )

@@ -25,26 +25,10 @@ I task **non** partono in automatico: eseguili manualmente dopo uno scan libreri
 
 ---
 
-## Script host (alternativa avanzata)
-
-Per operazioni sul database (merge SQL serie, fix chiavi presentation) usa ancora:
-
-```bash
-bash run-merge.sh --apply --series-only   # repair_series.py
-```
-
-Usa i task del plugin per il flusso normale; gli script Python solo se serve riparazione DB profonda.
-
----
-
 ## Cosa viene unito
 
 - **Film**: stesso TMDB in `/data/movies` e `/data/strm/movies`
 - **Serie** (plugin): stesso TMDB tra `/data/tv`, `/data/tv-2`, `/data/strm/series` via `MergeItems` — **non** si elimina strm: strm e locale restano come **versioni** dello stesso episodio
-- Workflow consigliato dopo download locali:
-  1. `repair_series.py --apply` — unisce le serie duplicate in una (sposta tutti gli episodi sotto la serie primaria)
-  2. `unite_series_versions.py --apply --episodes-only` — unisce SxxExx duplicati (`.strm` + `.mkv [LOCAL]`) in un episodio con più sorgenti
-  3. `rename_local_episodes.py --apply` — rinomina i file già scaricati con ` [LOCAL]` nel nome
 - **Episodi** (task ripara): stesso SxxExx con MKV + STRM → versioni unite
 - **Stagioni**: `IndexNumber` mancante ricavato dal path (`Season 01`, ecc.)
 
