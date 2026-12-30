@@ -30,6 +30,7 @@ RUN set -eux; \
     rm -rf ./wheels
 
 COPY *.py entrypoint.sh ./
+COPY palantreel ./palantreel
 
 COPY assets ./assets
 COPY .streamlit/config.toml ./.streamlit/config.toml

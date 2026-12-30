@@ -3,28 +3,28 @@ from __future__ import annotations
 
 import streamlit as st
 
-from core import ensure_download_tree_permissions, load_strm_sync_config
-from i18n import t
-from ui_assist import render_playback_assist_section
-from ui_auto import render_auto_download_section
-from ui_common import require_xtream_credentials
-from ui_duration import render_strm_duration_audit_section
-from ui_home import render_home
-from ui_local_movies import render_local_movies_section
-from ui_login import require_login
-from ui_manual import render_movie_catalog, render_series_catalog
-from ui_settings import (
+from palantreel.core import ensure_download_tree_permissions, load_strm_sync_config
+from palantreel.i18n import t
+from palantreel.ui.assist import render_playback_assist_section
+from palantreel.ui.auto import render_auto_download_section
+from palantreel.ui.common import require_xtream_credentials
+from palantreel.ui.duration import render_strm_duration_audit_section
+from palantreel.ui.home import render_home
+from palantreel.ui.local_movies import render_local_movies_section
+from palantreel.ui.login import require_login
+from palantreel.ui.manual import render_movie_catalog, render_series_catalog
+from palantreel.ui.settings import (
     render_connections,
     render_general_settings,
     render_maintenance,
     render_proxy_settings,
 )
-from ui_setup import render_setup, setup_needed
-from ui_strm import render_strm_complete_seasons, render_strm_sync_section
-from ui_subtitles import render_subtitle_request_section
-from ui_theme import ICON_PATH, inject_theme, render_brand
+from palantreel.ui.setup import render_setup, setup_needed
+from palantreel.ui.strm import render_strm_complete_seasons, render_strm_sync_section
+from palantreel.ui.subtitles import render_subtitle_request_section
+from palantreel.ui.theme import ICON_PATH, inject_theme, render_brand
 
-APP_VERSION = "3.5.0"
+APP_VERSION = "3.5.1"
 
 
 def _movies_page() -> None:
@@ -103,7 +103,7 @@ def main() -> None:
             pages[key] = page
             section.append(page)
         navigation[t(section_key) if section_key else ""] = section
-    # Lets any page link to another one by key (see ui_common.link_to_page).
+    # Lets any page link to another one by key (see palantreel/ui/common.py).
     st.session_state["_pages"] = pages
 
     current = st.navigation(navigation, position="sidebar", expanded=True)

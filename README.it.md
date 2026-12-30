@@ -19,7 +19,7 @@ In precedenza *Xtream VOD Downloader*. Container, cartelle e impostazioni manten
 | Modalità | Descrizione |
 |----------|-------------|
 | **Manuale** | Sfoglia il catalogo Xtream, cerca, seleziona e scarica con barra di avanzamento |
-| **Automatica** | Monitora Emby e/o Jellyfin; accoda gli episodi `.strm` successivi; mette in pausa il download durante lo streaming dallo stesso host Xtream |
+| **Automatica** | Monitora Emby, Jellyfin e Silo; accoda gli episodi `.strm` successivi; mette in pausa il download durante lo streaming dallo stesso host Xtream |
 
 Altre funzioni:
 
@@ -28,10 +28,11 @@ Altre funzioni:
 - **Filtro registrazioni dal cinema**: trattiene i film che sembrano ripresi in sala finché non decidi o non arriva una versione buona
 - **Lingua audio richiesta** (spenta di base): salta i film non disponibili nella tua lingua
 - **Una connessione alla volta**: le richieste al provider si alternano e si fermano se blocca l'indirizzo
-- **Controllo durate**, ricerca sottotitoli e salto delle intro
+- **Controllo durate**, ricerca e traduzione dei sottotitoli, salto delle intro
+- **Configurazione iniziale guidata** e password facoltativa per la pagina web
 - **Emby, Jellyfin e Silo**, uno o più insieme
 - **Semaforo stato** — vedi subito quali server sono monitorati nella Home
-- **Test connessione** — verifica URL, API key e username di Emby/Jellyfin prima di salvare
+- **Test connessione** — verifica URL, API key e username di ogni media server prima di salvare
 - Barra di avanzamento download (manuale e automatica)
 - Dashboard watcher in tempo reale (riproduzione, coda, cooldown, log)
 - Cronologia ultime riproduzioni e download
@@ -130,43 +131,82 @@ Qui il container si chiama `xtream-downloader` e i dati stanno in `.data`. Dopo 
 
 ## Struttura progetto
 
-Vedi [README.md](README.md) (sezione *Project layout*) per la struttura completa.
+```
+├── app.py                # Interfaccia web: pagine e navigazione
+├── watcher_daemon.py     # Avvia il monitoraggio e i lavori notturni
+├── stream_proxy.py       # Avvia il proxy di riproduzione
+├── palantreel/
+│   ├── ui/               # Un modulo per pagina, avvio guidato, login, tema
+│   ├── strm/             # Sincronizzazione .strm, stagioni, durate, filtro cinema
+│   ├── servers/          # Emby, Jellyfin e Silo
+│   ├── subtitles/        # Ricerca e traduzione sottotitoli, salto intro
+│   ├── core.py           # API Xtream, download, percorsi, impostazioni
+│   ├── stream_proxy.py   # Proxy di riproduzione
+│   ├── provider_gate.py  # Una connessione al provider alla volta
+│   ├── tmdb.py           # Titoli, anni, date di uscita
+│   ├── i18n.py           # Testi in inglese e italiano
+│   └── …
+├── tests/
+├── deploy/               # docker-compose.yml per l'immagine pronta
+├── config/examples/      # Impostazioni di esempio (senza segreti)
+├── plugins/              # Plugin Emby facoltativo che unisce i doppioni
+└── scripts/              # Aiuti per la costruzione senza rete
+```
 
-I dati runtime sono in `.data/` (esclusi da git): credenziali, impostazioni watcher, stato, cronologie.
+### Dati salvati in locale (non in git)
 
-Esempio configurazione: `config/examples/auto_download.json.example`
+È tutto nella cartella dei dati: `data` con l'immagine pronta, `.data` se costruito dal sorgente. La può leggere solo l'utente che esegue Palantreel.
+
+| File | Contenuto |
+|------|-----------|
+| `app_settings.json` | Lingua, password web (solo hash), stato della configurazione iniziale |
+| `xtream_credentials.json` | Account del provider |
+| `auto_download.json` | Media server, download automatico, proxy, sottotitoli |
+| `strm_sync.json` | Opzioni della sincronizzazione e chiave TMDB |
+| `proxy_registry.json`, `proxy_keys/` | Quale flusso riproduce ogni file `.strm`. **Fanne una copia**: senza, i file `.strm` esistenti smettono di funzionare |
+| `cam_review.json` | Film in attesa di una tua decisione |
+| `playback_history.json`, `download_history.json` | Attività recenti |
+
+Gli altri file sono cache e stati dei lavori, e vengono ricreati se mancano.
 
 ---
 
 ## Comportamento download automatico
 
-1. Interroga le sessioni attive su ogni media server **abilitato** (Emby e/o Jellyfin).
+1. Interroga le sessioni attive su ogni media server **abilitato** (Emby, Jellyfin, Silo).
 2. A fine episodio, cerca in libreria gli episodi successivi presenti come `.strm`.
 3. Risolve l'URL Xtream (dal contenuto `.strm` o dal nome nel catalogo).
-4. Scarica un episodio alla volta in `/download/tv` (o secondo percorso TV).
+4. Scarica un episodio alla volta in `/download/tv`.
 5. Attende un cooldown (default 90s) salvo pausa per riproduzione.
 6. Mette in pausa yt-dlp se riproduci un `.strm` dallo stesso dominio Xtream.
 
-Se entrambi i server sono abilitati, la visione su uno qualsiasi dei due avvia i download. Un errore su un server non blocca il monitoraggio dell'altro.
+Se sono abilitati più server, la visione su uno qualsiasi avvia i download. Un errore su un server non blocca il monitoraggio degli altri.
 
 ---
 
-## Sviluppo locale
+## Sviluppo (senza Docker)
+
+Su Linux, con Python 3.10 o successivo e **ffmpeg** nel `PATH`:
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 
-export DATA_DIR=./.data
-mkdir -p .data downloads/movies downloads/tv
+# Le cartelle dei download hanno un percorso fisso
+sudo mkdir -p /download/movies /download/tv
+sudo chown -R "$USER" /download
+
+export DATA_DIR="$PWD/.data"
+export STRM_MOVIES_PATH="$PWD/strm/movies" STRM_SERIES_PATH="$PWD/strm/series"
+mkdir -p "$STRM_MOVIES_PATH" "$STRM_SERIES_PATH"
 
 python watcher_daemon.py &
 python stream_proxy.py &
 streamlit run app.py
 ```
 
-Richiede **ffmpeg** e **yt-dlp** nel `PATH`.
+I test si lanciano con `python -W ignore -m unittest`.
 
 ---
 
@@ -177,9 +217,12 @@ Richiede **ffmpeg** e **yt-dlp** nel `PATH`.
 | `UI_LANG` | `en` | Lingua interfaccia (`en` o `it`) |
 | `UI_PASSWORD` | — | Password dell'interfaccia web (vuoto = nessuna) |
 | `STREAM_PROXY_HOST` | — | Nome o IP con cui i player raggiungono questo computer |
+| `STREAM_PROXY_PORT` | `8510` | Porta del proxy di riproduzione |
 | `TMDB_API_KEY` | — | Chiave TMDB, per titoli, anni e date di uscita |
 | `TMDB_LANGUAGE` | `en-US` | Lingua dei titoli TMDB (`it-IT` per l'italiano) |
 | `OPENSUBTITLES_API_KEY` | — | Chiave per la ricerca dei sottotitoli |
+| `OPENSUBTITLES_USERNAME` / `OPENSUBTITLES_PASSWORD` | — | Account OpenSubtitles |
+| `DEEPL_API_KEY` | — | Chiave DeepL, per tradurre i sottotitoli |
 | `DATA_DIR` | `/app/.data` | Cartella config e stato |
 | `PUID` / `PGID` | `1000` | Proprietario file scaricati |
 | `EMBY_URL` | — | URL Emby predefinito (opzionale) |
@@ -188,8 +231,11 @@ Richiede **ffmpeg** e **yt-dlp** nel `PATH`.
 | `JELLYFIN_URL` | — | URL Jellyfin predefinito (opzionale) |
 | `JELLYFIN_API_KEY` | — | API key Jellyfin predefinita |
 | `JELLYFIN_USERNAME` | — | Utente Jellyfin predefinito |
+| `SILO_URL` | — | URL Silo predefinito (opzionale) |
+| `SILO_API_KEY` | — | API key Silo predefinita |
+| `SILO_USERNAME` | — | Utente Silo predefinito |
 
-Vedi `.env.example` per i percorsi Docker.
+Quasi tutte si impostano dalla pagina web, che è il modo più semplice. Con Docker, una variabile che non compare già sotto `environment:` in `docker-compose.yml` va aggiunta lì. Per i percorsi delle cartelle vedi `.env.example`.
 
 ---
 

@@ -15,5 +15,5 @@ graphify-out
 plugins
 config
 deploy
-test_*.py
+tests
 *.swp
