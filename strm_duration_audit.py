@@ -49,6 +49,7 @@ from discarded_movie_streams import (
     mark_movie_stream_discarded,
     set_discarded_replaced_by,
 )
+from audio_language import media_has_audio_language
 from tmdb import TmdbClient
 
 TMDB_ID_RE = re.compile(r"\[tmdbid-(\d+)\]", re.IGNORECASE)
@@ -56,9 +57,6 @@ MOVIE_STREAM_URL_RE = re.compile(
     r"/movie/[^/]+/[^/]+/(\d+)\.([A-Za-z0-9]+)(?:[?#].*)?$",
     re.IGNORECASE,
 )
-ITALIAN_LANG_RE = re.compile(r"^(ita|it|italian|italiano)$", re.IGNORECASE)
-ITALIAN_TITLE_RE = re.compile(r"\b(?:ita|italian|italiano)\b", re.IGNORECASE)
-UNKNOWN_LANG_RE = re.compile(r"^(und|unknown|null|none)?$", re.IGNORECASE)
 
 DEFAULT_THRESHOLD_SEC = 5 * 60
 # Xtream providers often allow only one concurrent stream/download.
@@ -433,50 +431,6 @@ def _summary_from_results(results: dict[str, Any], extra: dict[str, Any] | None 
     return summary
 
 
-def is_italian_lang_tag(value: str) -> bool:
-    text = str(value or "").strip()
-    if not text:
-        return False
-    if ITALIAN_LANG_RE.match(text):
-        return True
-    return bool(ITALIAN_TITLE_RE.search(text))
-
-
-def is_unknown_lang_tag(value: str) -> bool:
-    return bool(UNKNOWN_LANG_RE.match(str(value or "").strip()))
-
-
-def media_has_italian_audio(media: dict[str, Any] | None) -> bool | None:
-    """Return True/False when language evidence is conclusive, else None.
-
-    None means tags are missing/unknown — do not delete for missing Italian.
-    """
-    if not isinstance(media, dict):
-        return None
-    audio_streams = [
-        stream
-        for stream in (media.get("streams") or [])
-        if isinstance(stream, dict) and str(stream.get("type") or "").lower() == "audio"
-    ]
-    if not audio_streams:
-        return None
-
-    known_langs: list[str] = []
-    for stream in audio_streams:
-        lang = str(stream.get("language") or "").strip()
-        title = str(stream.get("title") or "").strip()
-        if is_italian_lang_tag(lang) or is_italian_lang_tag(title):
-            return True
-        if lang and not is_unknown_lang_tag(lang):
-            known_langs.append(lang)
-        elif title and ITALIAN_TITLE_RE.search(title):
-            return True
-
-    if not known_langs:
-        return None
-    return False
-
-
 def audio_languages_from_media(media: dict[str, Any] | None) -> list[str]:
     if not isinstance(media, dict):
         return []
@@ -694,8 +648,12 @@ def _audit_one(
     tmdb_client: TmdbClient,
     threshold_sec: int,
     probe_timeout: int,
+    audio_language: str = "",
 ) -> dict[str, Any]:
-    """Return a result dict with keys: status, entry."""
+    """Return a result dict with keys: status, entry.
+
+    'no_italian' is the stored name for "lacks the required audio language".
+    """
     checked_at = datetime.now().isoformat(timespec="seconds")
     tmdb_id = extract_tmdb_id(strm_path)
     title = _title_from_strm_path(strm_path)
@@ -775,8 +733,8 @@ def _audit_one(
     probed_sec = int(round(probed))
     delta = probed_sec - runtime_sec
     audio_langs = audio_languages_from_media(media)
-    italian = media_has_italian_audio(media)
-    if italian is False:
+    has_language = media_has_audio_language(media, audio_language)
+    if has_language is False:
         entry = _result_entry(
             status="no_italian",
             strm_path=strm_path,
@@ -793,7 +751,7 @@ def _audit_one(
             media=media,
         )
         entry["audio_languages"] = audio_langs
-        entry["has_italian"] = False
+        entry["has_required_audio"] = False
         return {"status": "no_italian", "entry": entry, "probe_attempt": True}
 
     if abs(delta) > threshold_sec:
@@ -812,7 +770,7 @@ def _audit_one(
             media=media,
         )
         entry["audio_languages"] = audio_langs
-        entry["has_italian"] = italian
+        entry["has_required_audio"] = has_language
         return {"status": "mismatch", "entry": entry, "probe_attempt": True}
 
     entry = _result_entry(
@@ -830,7 +788,7 @@ def _audit_one(
         media=media,
     )
     entry["audio_languages"] = audio_langs
-    entry["has_italian"] = italian
+    entry["has_required_audio"] = has_language
     return {"status": "ok", "entry": entry, "probe_attempt": True}
 
 
@@ -1136,11 +1094,11 @@ def try_replace_with_alternate_version(
                 result_status = "mismatch"
                 reason = "duration_mismatch"
 
-        italian = media_has_italian_audio(media)
+        has_language = media_has_audio_language(media, config.get("require_audio_language") or "")
         audio_langs = audio_languages_from_media(media)
         checked_at = datetime.now().isoformat(timespec="seconds")
         new_entry = _result_entry(
-            status=result_status if italian is not False else "no_italian",
+            status=result_status if has_language is not False else "no_italian",
             strm_path=strm_path,
             stream_id=cand_id,
             tmdb_id=int(tmdb_id) if tmdb_id else extract_tmdb_id(strm_path),
@@ -1149,18 +1107,18 @@ def try_replace_with_alternate_version(
             tmdb_runtime_sec=int(runtime_sec) if runtime_sec else None,
             probed_duration_sec=probed_sec,
             delta_sec=delta,
-            reason=reason if italian is not False else "no_italian",
+            reason=reason if has_language is not False else "no_italian",
             checked_at=checked_at,
             detail=f"replaced broken stream {failed_sid} with {cand_id}",
             media=media,
         )
         new_entry["audio_languages"] = audio_langs
-        new_entry["has_italian"] = italian
+        new_entry["has_required_audio"] = has_language
         new_entry["replaced_from_stream_id"] = failed_sid
         new_entry["catalog_name"] = cand_name
 
-        if italian is False:
-            # Written but no Italian — leave for handle path / delete rules.
+        if has_language is False:
+            # Written but without the required audio — leave for handle path / delete rules.
             new_entry["status"] = "no_italian"
             new_entry["reason"] = "no_italian"
 
@@ -1293,7 +1251,7 @@ def handle_no_italian_result(
         local_note = " (kept folder, local file present)" if updated.get("had_local") else ""
         _append_log(
             status,
-            f"Deleted no-Italian ({action}){local_note}: {title} [{langs}]",
+            f"Deleted, required audio missing ({action}){local_note}: {title} [{langs}]",
         )
     else:
         _append_log(
@@ -1437,6 +1395,7 @@ def run_duration_audit(
                         tmdb_client=tmdb_client,
                         threshold_sec=threshold_sec,
                         probe_timeout=probe_timeout,
+                        audio_language=str(config.get("require_audio_language") or ""),
                     )
                 except Exception as exc:  # noqa: BLE001 — keep audit running
                     entry = _result_entry(
@@ -1572,7 +1531,7 @@ def run_duration_audit(
             f"{status.get('deleted_probe_failed', 0)} probe failed deleted, "
             f"{status.get('replaced_alternates', 0)} replaced, "
             f"{status.get('no_alternate', 0)} no alternate, "
-            f"{status.get('deleted_no_italian', 0)} no-Italian deleted, "
+            f"{status.get('deleted_no_italian', 0)} deleted for missing audio language, "
             f"{status['no_runtime']} no TMDB runtime, "
             f"{status['ok']} ok, skipped {status['skipped']} "
             f"({format_elapsed_seconds(status['elapsed_sec'])})"

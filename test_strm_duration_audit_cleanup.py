@@ -7,10 +7,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from audio_language import media_has_audio_language, normalize_audio_language
 from strm_duration_audit import (
     delete_bad_movie_strm,
     flush_probe_failure_batch,
-    media_has_italian_audio,
 )
 
 
@@ -23,7 +23,7 @@ class ItalianAudioTests(unittest.TestCase):
                 {"type": "Audio", "language": "ita"},
             ]
         }
-        self.assertTrue(media_has_italian_audio(media))
+        self.assertTrue(media_has_audio_language(media, "it"))
 
     def test_detects_it_and_title(self):
         media = {
@@ -31,13 +31,13 @@ class ItalianAudioTests(unittest.TestCase):
                 {"type": "Audio", "language": "it"},
             ]
         }
-        self.assertTrue(media_has_italian_audio(media))
+        self.assertTrue(media_has_audio_language(media, "it"))
         media2 = {
             "streams": [
                 {"type": "Audio", "language": "und", "title": "Italiano AC3"},
             ]
         }
-        self.assertTrue(media_has_italian_audio(media2))
+        self.assertTrue(media_has_audio_language(media2, "it"))
 
     def test_no_italian_when_other_langs_known(self):
         media = {
@@ -46,7 +46,17 @@ class ItalianAudioTests(unittest.TestCase):
                 {"type": "Audio", "language": "fra"},
             ]
         }
-        self.assertFalse(media_has_italian_audio(media))
+        self.assertFalse(media_has_audio_language(media, "it"))
+
+    def test_the_rule_is_off_without_a_language(self):
+        media = {"streams": [{"type": "Audio", "language": "eng"}]}
+        self.assertIsNone(media_has_audio_language(media, ""))
+        self.assertEqual(normalize_audio_language("klingon"), "")
+
+    def test_other_languages_can_be_required(self):
+        media = {"streams": [{"type": "Audio", "language": "en-US", "title": "Dual it"}]}
+        self.assertTrue(media_has_audio_language(media, "en"))
+        self.assertFalse(media_has_audio_language(media, "it"))
 
     def test_unknown_when_only_und(self):
         media = {
@@ -55,11 +65,11 @@ class ItalianAudioTests(unittest.TestCase):
                 {"type": "Audio", "language": ""},
             ]
         }
-        self.assertIsNone(media_has_italian_audio(media))
+        self.assertIsNone(media_has_audio_language(media, "it"))
 
     def test_unknown_without_audio(self):
-        self.assertIsNone(media_has_italian_audio({"streams": [{"type": "Video"}]}))
-        self.assertIsNone(media_has_italian_audio(None))
+        self.assertIsNone(media_has_audio_language({"streams": [{"type": "Video"}]}, "it"))
+        self.assertIsNone(media_has_audio_language(None, "it"))
 
 
 class DeleteBadStrmTests(unittest.TestCase):

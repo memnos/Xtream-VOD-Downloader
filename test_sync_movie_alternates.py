@@ -490,7 +490,7 @@ class SyncAlternateProbeTests(unittest.TestCase):
                 self.root,
                 update_existing=False,
                 tmdb_client=None,
-                config={},
+                config={"require_audio_language": "it"},
                 allow_4k=True,
                 discarded_store=store,
             )
@@ -525,12 +525,45 @@ class SyncAlternateProbeTests(unittest.TestCase):
                 self.root,
                 update_existing=False,
                 tmdb_client=None,
-                config={},
+                config={"require_audio_language": "it"},
                 allow_4k=True,
                 discarded_store=store,
             )
         self.assertEqual(result, "no_italian")
         self.assertFalse(os.path.isfile(strm_path))
+        self.assertNotIn("40", store.get("streams") or {})
+
+    def test_any_audio_is_written_when_no_language_is_required(self):
+        versions = [
+            {
+                "stream_id": "40",
+                "name": "Film (2025)",
+                "container_extension": "mp4",
+            },
+        ]
+        strm_path = os.path.join(self.root, "Film (2025)", "Film (2025).strm")
+        store = dms.load_discarded_streams()
+        media = {
+            "duration": 100.0,
+            "streams": [{"type": "Audio", "language": "eng", "title": "English"}],
+        }
+        with patch("strm_sync._resolve_movie_paths", return_value=(strm_path, "")), patch(
+            "strm_sync.probe_stream_media_info", return_value=media
+        ), patch("strm_sync.local_download_exists_for_strm", return_value=False):
+            result, path = _sync_movie_version_group(
+                versions,
+                "http://h",
+                "u",
+                "p",
+                self.root,
+                update_existing=False,
+                tmdb_client=None,
+                config={},
+                allow_4k=True,
+                discarded_store=store,
+            )
+        self.assertEqual(result, "created")
+        self.assertTrue(os.path.isfile(strm_path))
         self.assertNotIn("40", store.get("streams") or {})
 
     def test_updated_movie_without_forced_is_searched(self):

@@ -3259,6 +3259,7 @@ def default_strm_sync_config() -> dict:
         "exclude_terms": [],
         "exclude_adult": True,
         "hold_cam": True,
+        "require_audio_language": "",
         "adult_terms": list(DEFAULT_ADULT_TERMS),
         "schedule_enabled": False,
         "schedule_mode": "interval",
@@ -3297,6 +3298,9 @@ def load_strm_sync_config() -> dict:
         "push_new_movies_to_jellyfin",
     ):
         merged[key] = bool(merged.get(key))
+    from audio_language import normalize_audio_language
+
+    merged["require_audio_language"] = normalize_audio_language(merged.get("require_audio_language"))
     merged["jellyfin_movies_root"] = str(
         merged.get("jellyfin_movies_root") or "/media/movies"
     ).strip() or "/media/movies"
