@@ -24,7 +24,7 @@ from palantreel.ui.strm import render_strm_complete_seasons, render_strm_sync_se
 from palantreel.ui.subtitles import render_subtitle_request_section
 from palantreel.ui.theme import ICON_PATH, inject_theme, render_brand
 
-APP_VERSION = "3.5.2"
+APP_VERSION = "3.6.0"
 
 
 def _movies_page() -> None:
