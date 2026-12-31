@@ -587,6 +587,36 @@ class SiloClient:
                 found.append({"content_id": content_id, "title": title})
         return found
 
+    def list_dropped_series(self, user_id: str) -> list[dict]:
+        """Series the profile removed from Continue Watching / Next Up.
+
+        Silo drops the whole show, and undrops it as soon as an episode is
+        played again. Errors are raised, so that a failed read is never taken
+        for "nothing is dropped".
+        """
+        profile_id = self._primary_profile_id()
+        if not user_id or not profile_id:
+            raise requests.RequestException("Silo user or profile not available")
+        data = self._get(
+            f"{_API}/admin/users/{self._quote_id(user_id)}"
+            f"/profiles/{self._quote_id(profile_id)}/home/dismissals"
+        )
+        if not isinstance(data, dict) or not isinstance(data.get("items"), list):
+            raise requests.RequestException("Unexpected Silo home dismissals response")
+        found: list[dict] = []
+        for row in data["items"]:
+            if not isinstance(row, dict) or not row.get("dropped_series"):
+                continue
+            content_id = str(row.get("series_id") or row.get("item_id") or "").strip()
+            if content_id:
+                found.append(
+                    {
+                        "content_id": content_id,
+                        "dropped_at": str(row.get("dismissed_at") or "").strip(),
+                    }
+                )
+        return found
+
     def last_played_episode(self, series_id: str) -> tuple[int, int] | None:
         """Highest season/episode the profile has marked played, or None."""
         series_id = str(series_id or "").strip()

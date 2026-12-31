@@ -11,6 +11,7 @@ from palantreel import provider_gate
 from palantreel.core import (
     DOWNLOAD_MOVIES_PATH,
     LOCAL_DOWNLOAD_MARKER,
+    SERIES_DOWNLOAD_PATHS,
     DownloadCancelled,
     append_playback_history,
     build_episode_output,
@@ -20,6 +21,7 @@ from palantreel.core import (
     evaluate_prefetch_switch,
     finalize_after_local_download,
     find_local_files_for_strm,
+    find_strm_folder_match,
     find_subsequent_xtream_episodes,
     local_download_should_resume,
     find_xtream_episode,
@@ -42,6 +44,7 @@ from palantreel.core import (
 )
 from palantreel.deletion import (
     add_deletion_prompt,
+    dropped_tmdb_id,
     find_series_download_paths,
     is_season_fully_watched,
     iter_local_season_folders,
@@ -49,8 +52,10 @@ from palantreel.deletion import (
     scan_completed_series_prompts,
     series_production_finished,
     should_prompt_series_deletion,
+    sync_dropped_series_prompts,
 )
 from palantreel.continue_download import (
+    _tmdb_id_from_text,
     continue_download_enabled,
     refresh_watched_episodes,
     scan_and_enqueue_continue_downloads,
@@ -662,6 +667,7 @@ class AutoDownloadWatcher:
     MAX_LOG_LINES = 80
     DELETION_SCAN_INTERVAL = 3600
     CONTINUE_DOWNLOAD_SCAN_INTERVAL = 900
+    DROPPED_SERIES_INTERVAL = 60
     NOT_FOUND_RETRY_SECONDS = 24 * 3600
 
     def __init__(self):
@@ -685,6 +691,9 @@ class AutoDownloadWatcher:
         self._session_cache: dict[str, tuple[tuple[str, str, str, str], MediaSession]] = {}
         self._last_deletion_scan = 0.0
         self._last_continue_scan = 0.0
+        self._last_dropped_check = 0.0
+        self._dropped_tmdb: set[int] = set()
+        self._dropped_error = ""
         self._pruned_incomplete_prompts = False
         self._prefetch_key: str | None = None
         self._prefetch_buffer_logged_key: str | None = None
@@ -874,6 +883,9 @@ class AutoDownloadWatcher:
         sessions = self._build_media_sessions(config)
         if not sessions:
             return
+
+        if auto_dl:
+            self._refresh_dropped_series(sessions, config)
 
         if auto_dl and config.get("prompt_delete_completed", True):
             if not self._pruned_incomplete_prompts:
@@ -2443,6 +2455,75 @@ class AutoDownloadWatcher:
         if removed:
             self._log(f"Non mi interessa: tolti {removed} episodi dalla coda")
 
+    def _refresh_dropped_series(self, sessions: list[MediaSession], config: dict) -> None:
+        """Read the series dropped on Silo: offer their deletion, stop their downloads."""
+        session = next(
+            (s for s in sessions if s.server_id == "silo"), None
+        )
+        if session is None:
+            if not config.get("silo_enabled"):
+                self._dropped_tmdb = set()
+            return
+        now = time.time()
+        if now - self._last_dropped_check < self.DROPPED_SERIES_INTERVAL:
+            return
+        self._last_dropped_check = now
+        try:
+            dropped = session.client.list_dropped_series(session.user_id)
+        except Exception as exc:
+            # Keep the last good list; log a lasting problem only once.
+            if str(exc) != self._dropped_error:
+                self._dropped_error = str(exc)
+                self._log(f"Serie abbandonate (Silo): {exc}")
+            return
+        self._dropped_error = ""
+        self._dropped_tmdb = {t for t in map(dropped_tmdb_id, dropped) if t}
+
+        with self._lock:
+            kept = [item for item in self._queue if not self._is_dropped(item)]
+            removed = len(self._queue) - len(kept)
+            if removed:
+                for item in self._queue:
+                    if self._is_dropped(item):
+                        self._queued_keys.discard(
+                            f"{item.series_name}:{item.season}:{item.episode}"
+                        )
+                self._queue = kept
+        if removed:
+            self._log(f"Serie abbandonate (Silo): tolti {removed} episodi dalla coda")
+
+        if not config.get("prompt_delete_completed", True):
+            return
+        try:
+            result = sync_dropped_series_prompts(dropped)
+        except Exception as exc:
+            self._log(f"Richieste eliminazione serie abbandonate: {exc}")
+            return
+        if result["added"]:
+            self._log(
+                f"Serie abbandonate (Silo): {result['added']} in attesa eliminazione"
+            )
+
+    def _is_dropped(self, item: QueueItem) -> bool:
+        """True when the item belongs to a series dropped on Silo and not being watched."""
+        if not self._dropped_tmdb:
+            return False
+        tmdb_id = _tmdb_id_from_text(f"{item.series_name} {item.strm_path}")
+        if tmdb_id is None:
+            # Interrupted downloads carry only the folder name, without the tag.
+            for root in SERIES_DOWNLOAD_PATHS:
+                folder = find_strm_folder_match(root, item.series_name)
+                tmdb_id = _tmdb_id_from_text(folder)
+                if tmdb_id:
+                    break
+        if tmdb_id not in self._dropped_tmdb:
+            return False
+        # Playing an episode undrops the show; the list may be a minute old.
+        watching = self._watching_item
+        return not watching or tmdb_id != _tmdb_id_from_text(
+            f"{watching.strm_path} {watching.item_path} {watching.series_id}"
+        )
+
     def _drain_pending_continue_downloads(self) -> int:
         pending = take_pending_auto_downloads()
         if not pending:
@@ -2460,7 +2541,9 @@ class AutoDownloadWatcher:
             and int(item.get("season") or 0) > 0
             and int(item.get("episode") or 0) > 0
         ]
-        added = self._queue_episode_items(items)
+        added = self._queue_episode_items(
+            [item for item in items if not self._is_dropped(item)]
+        )
         if added:
             self._log(f"Accodati {added} episodi da serie incomplete (post-sync/scan)")
             with self._lock:

@@ -63,7 +63,7 @@ Altre funzioni:
 - Dashboard watcher in tempo reale (riproduzione, coda, cooldown, log)
 - Cronologia ultime riproduzioni e download
 - Pausa/ripresa download durante riproduzione `.strm`
-- Prompt opzionale per eliminare i file locali a serie completata
+- Prompt opzionale per eliminare i file locali a serie completata, o abbandonata su Silo (tolta da «Continua a guardare»)
 - Filtro categorie nascoste per cataloghi grandi
 - Interfaccia **inglese / italiano**
 

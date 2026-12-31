@@ -13,13 +13,15 @@ from palantreel.core import (
     load_watcher_status,
 )
 from palantreel.deletion import (
+    DROPPED_REASON,
     clear_deletion_dismissals,
-    delete_series_downloads_and_restore_strm,
+    confirm_deletion_prompt,
     dismiss_deletion_prompt,
     folder_has_video_files,
     load_deletion_prompts,
     remove_deletion_prompt,
     scan_completed_series_prompts,
+    sync_dropped_series_prompts,
 )
 from palantreel.i18n import t, translate_history_type
 from palantreel.ui.common import (
@@ -32,9 +34,40 @@ from palantreel.ui.common import (
 from palantreel.ui.theme import render_page_header
 
 
+def _render_deletion_outcome() -> None:
+    """Show the result of the last deletion, which ends with a page rerun."""
+    outcome = st.session_state.pop("deletion_outcome", None)
+    if not outcome:
+        return
+    name, result = outcome
+    restore = result.get("restore") or {}
+    kept = result.get("kept") or []
+    if result.get("deleted"):
+        st.success(
+            t(
+                "deleted_series_restored",
+                name=name,
+                episodes=len(result.get("episodes") or []) - len(restore.get("missing") or []),
+                created=len(restore.get("targets") or []),
+            )
+        )
+    elif not kept:
+        st.info(t("no_files_series", name=name))
+    if kept:
+        st.warning(t("deletion_kept", name=name, detail=", ".join(kept[:12]), count=len(kept)))
+    if restore.get("errors"):
+        st.warning(
+            t(
+                "restore_strm_errors",
+                detail="; ".join(str(e) for e in restore["errors"][:5]),
+            )
+        )
+
+
 def render_deletion_prompts() -> None:
     from palantreel.deletion import deletion_prompt_identity
 
+    _render_deletion_outcome()
     raw_prompts = load_deletion_prompts().get("pending", [])
     prompts = []
     for item in raw_prompts:
@@ -68,49 +101,18 @@ def render_deletion_prompts() -> None:
         else:
             title = series_name
         st.warning(f"**{title}** — {t('folders_to_delete', count=len(paths))}")
+        if item.get("reason") == DROPPED_REASON:
+            st.caption(t("series_dropped_help"))
         for path in paths:
             st.code(path, language=None)
 
         col_yes, col_no = st.columns(2)
         with col_yes:
             if st.button(t("btn_delete_yes"), key=f"delete_series_yes_{identity}"):
-                prompt = remove_deletion_prompt(series_id, season=season)
-                if prompt:
-                    with st.spinner(t("deleting_and_restoring_strm")):
-                        result = delete_series_downloads_and_restore_strm(
-                            prompt.get("paths", []),
-                            series_name=series_name,
-                        )
-                    deleted = result.get("deleted") or []
-                    restore = result.get("restore") or {}
-                    display_name = title
-                    if deleted:
-                        st.success(
-                            t(
-                                "deleted_series_restored",
-                                name=display_name,
-                                episodes=len(result.get("episodes") or []),
-                                created=len(restore.get("created") or [])
-                                + len(restore.get("updated") or []),
-                                missing=len(restore.get("missing") or []),
-                            )
-                        )
-                        if restore.get("errors"):
-                            st.warning(
-                                t(
-                                    "restore_strm_errors",
-                                    detail="; ".join(str(e) for e in restore["errors"][:5]),
-                                )
-                            )
-                        if restore.get("missing"):
-                            st.info(
-                                t(
-                                    "restore_strm_missing",
-                                    detail=", ".join(restore["missing"][:12]),
-                                )
-                            )
-                    else:
-                        st.info(t("no_files_series", name=display_name))
+                with st.spinner(t("deleting_and_restoring_strm")):
+                    result = confirm_deletion_prompt(series_id, season=season)
+                if result:
+                    st.session_state["deletion_outcome"] = (title, result)
                 st.rerun()
         with col_no:
             if st.button(t("btn_delete_no"), key=f"delete_series_no_{identity}"):
@@ -383,6 +385,12 @@ def _rescan_completed_series_now(config: dict) -> int:
             user_id = client.resolve_user_id(username)
             if not user_id:
                 continue
+            if server_id == "silo":
+                try:
+                    dropped = client.list_dropped_series(user_id)
+                    total += sync_dropped_series_prompts(dropped)["added"]
+                except Exception:
+                    pass  # The watched scan below does not depend on it.
             total += scan_completed_series_prompts(client, user_id)
         except Exception:
             continue

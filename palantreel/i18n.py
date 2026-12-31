@@ -44,8 +44,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "hidden_categories_saved": "Hidden categories updated.",
         "series_completed": "Series / seasons ready to free up",
         "series_completed_help": (
-            "These finished series (TMDB ended) or fully watched local seasons can be "
-            "deleted from disk (folders under /download/tv). Matching `.strm` files will "
+            "These finished series (TMDB ended), fully watched local seasons or series "
+            "abandoned on Silo can be deleted from disk (folders under /download/tv). Matching `.strm` files will "
             "be recreated and episode `.nfo` files realigned."
         ),
         "season_completed_title": "{name} — Season {season}",
@@ -56,10 +56,17 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "deleted_series": "Deleted: {name}",
         "deleted_series_restored": (
             "Deleted {name}: {episodes} local episode(s) removed, "
-            "{created} .strm restored ({missing} missing on provider)."
+            "{created} .strm restored."
+        ),
+        "deletion_kept": (
+            "{name}: {count} file(s) kept on disk, because their .strm cannot be "
+            "restored from the provider: {detail}"
+        ),
+        "series_dropped_help": (
+            "Abandoned on Silo: you removed it from Continue Watching. If you play an "
+            "episode again, this request goes away."
         ),
         "restore_strm_errors": "STRM restore issues: {detail}",
-        "restore_strm_missing": "Episodes not found on provider: {detail}",
         "no_files_series": "No files found for: {name}",
         "recent_downloads": "**Recent downloads**",
         "no_downloads_yet": "No downloads recorded yet.",
@@ -105,7 +112,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "prompt_delete_completed": "Ask to delete completed series",
         "prompt_delete_help": (
             "Offer deletion when a local season is fully watched, or when TMDB marks the "
-            "whole show as ended/canceled and every episode is watched."
+            "whole show as ended/canceled and every episode is watched. Also when you "
+            "remove a series from Continue Watching on Silo."
         ),
         "continue_download_incomplete": "Keep downloading new episodes for incomplete series",
         "continue_download_incomplete_help": (
@@ -1020,7 +1028,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "hidden_categories_saved": "Categorie nascoste aggiornate.",
         "series_completed": "Serie / stagioni da liberare",
         "series_completed_help": (
-            "Serie finite (TMDB conclusa) o stagioni locali completamente viste: puoi "
+            "Serie finite (TMDB conclusa), stagioni locali completamente viste o serie "
+            "abbandonate su Silo: puoi "
             "eliminare i download dal disco (cartelle in /download/tv). Per quegli episodi "
             "verranno ricreati gli `.strm` e riallineati gli `.nfo`."
         ),
@@ -1032,10 +1041,17 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "deleted_series": "Eliminata: {name}",
         "deleted_series_restored": (
             "Eliminata {name}: {episodes} episodio/i locali rimossi, "
-            "{created} .strm ripristinati ({missing} assenti sul provider)."
+            "{created} .strm ripristinati."
+        ),
+        "deletion_kept": (
+            "{name}: {count} file mantenuti sul disco, perché il loro .strm non si può "
+            "ripristinare dal provider: {detail}"
+        ),
+        "series_dropped_help": (
+            "Abbandonata su Silo: l'hai tolta da «Continua a guardare». Se riprendi a "
+            "guardare un episodio, questa richiesta sparisce."
         ),
         "restore_strm_errors": "Problemi ripristino STRM: {detail}",
-        "restore_strm_missing": "Episodi non trovati sul provider: {detail}",
         "no_files_series": "Nessun file trovato per: {name}",
         "recent_downloads": "**Ultimi download**",
         "no_downloads_yet": "Nessun download registrato ancora.",
@@ -1081,7 +1097,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "prompt_delete_completed": "Chiedi eliminazione serie completata",
         "prompt_delete_help": (
             "Propone l'eliminazione quando una stagione locale è tutta vista, oppure quando "
-            "TMDB segna l'intera serie come terminata/cancellata e tutti gli episodi sono visti."
+            "TMDB segna l'intera serie come terminata/cancellata e tutti gli episodi sono visti. "
+            "Anche quando togli una serie da «Continua a guardare» su Silo."
         ),
         "continue_download_incomplete": "Continua a scaricare episodi nuovi per serie incomplete",
         "continue_download_incomplete_help": (

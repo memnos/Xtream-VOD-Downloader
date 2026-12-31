@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Silo: when you remove a series from Continue Watching, Home offers to delete its local files and restore the `.strm` files. Its new episodes are no longer downloaded until you watch it again.
+- Deleting a series now checks the provider first. Episodes whose `.strm` cannot be restored stay on disk, and nothing is deleted when the provider does not answer.
+- A series is restored from the same provider entry used by the `.strm` sync. Before, a title such as "Andor" could be matched to a different show.
+
 ## 3.5.2
 
 - The intro analysis runs only for episodes played on Jellyfin, the only server that accepts its results. With Emby or Silo it could download samples for nothing. Automatic subtitles still work with every server.

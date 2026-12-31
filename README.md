@@ -63,7 +63,7 @@ Additional capabilities:
 - Live watcher dashboard (playback, queue, cooldown, logs)
 - Recent playback & download history
 - Pause automatic downloads during `.strm` playback; resume when finished
-- Optional prompt to delete local files when a series is fully watched
+- Optional prompt to delete local files when a series is fully watched, or abandoned on Silo (removed from Continue Watching)
 - Hidden category filters for large catalogs
 - **English / Italian** UI
 
