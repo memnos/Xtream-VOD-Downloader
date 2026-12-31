@@ -83,8 +83,8 @@ class DeletionRestoreTest(unittest.TestCase):
                 "palantreel.deletion.load_strm_sync_config",
                 return_value={"series_output": strm_root, "use_tmdb": False},
             ), patch(
-                "palantreel.deletion.find_xtream_series",
-                return_value={"series_id": 1, "name": "Show"},
+                "palantreel.deletion.fetch_series_catalog",
+                return_value=[{"series_id": 1, "name": "Show"}],
             ), patch(
                 "palantreel.deletion.get_series_info",
                 return_value={
@@ -148,8 +148,8 @@ class DeletionRestoreTest(unittest.TestCase):
                 "palantreel.deletion.load_strm_sync_config",
                 return_value={"series_output": strm_root, "use_tmdb": False},
             ), patch(
-                "palantreel.deletion.find_xtream_series",
-                return_value={"series_id": 1, "name": "Show"},
+                "palantreel.deletion.fetch_series_catalog",
+                return_value=[{"series_id": 1, "name": "Show"}],
             ), patch(
                 "palantreel.deletion.get_series_info",
                 return_value={
@@ -206,6 +206,9 @@ class DeletionRestoreTest(unittest.TestCase):
                     "errors": [],
                 },
             ) as restore_mock, patch(
+                "palantreel.deletion.load_provider_episodes",
+                return_value={"episodes": {(1, 1): {"id": 42}}, "error": ""},
+            ), patch(
                 "palantreel.deletion.notify_media_servers_after_local_download",
                 return_value=["emby:ok"],
             ):

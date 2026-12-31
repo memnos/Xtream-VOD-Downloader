@@ -3751,8 +3751,9 @@ def find_xtream_series(
     partial = [
         s
         for s in catalog
-        if target in catalog_title_key(s.get("name", ""))
-        or catalog_title_key(s.get("name", "")) in target
+        # A title without Latin letters has an empty key, which is "in" any target.
+        if (key := catalog_title_key(s.get("name", "")))
+        and (target in key or key in target)
     ]
     if not partial:
         return None

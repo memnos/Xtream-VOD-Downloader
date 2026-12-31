@@ -267,6 +267,10 @@ class LibraryStrmWatchTest(unittest.TestCase):
                 "restore_strm_for_episodes",
                 return_value={"targets": targets if restored else []},
             ), patch.object(
+                deletion,
+                "load_provider_episodes",
+                return_value={"episodes": {(3, 1): {}, (3, 2): {}}, "error": ""},
+            ), patch.object(
                 deletion, "notify_media_servers_after_local_download", return_value=[]
             ), patch.object(library_strm_watch, "_silo_client", return_value=client):
                 result = deletion.delete_series_downloads_and_restore_strm(

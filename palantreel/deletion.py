@@ -18,9 +18,10 @@ from palantreel.core import (
     build_episode_stream_url,
     build_episode_strm_path,
     build_episode_strm_path_tmdb,
+    catalog_title_key,
     extract_title_year,
+    fetch_series_catalog,
     find_strm_folder_match,
-    find_xtream_series,
     get_series_info,
     load_auto_download_config,
     load_credentials,
@@ -28,6 +29,7 @@ from palantreel.core import (
     load_strm_sync_config,
     normalize_episodes_map,
     notify_media_servers_after_local_download,
+    pick_best_catalog_item,
     request_silo_rescan_after_local_delete,
     prepare_output_dir,
     resolve_series_folder_name,
@@ -43,6 +45,9 @@ DELETION_PROMPTS_FILE = os.environ.get(
 )
 SERIES_DOWNLOAD_ROOTS = SERIES_DOWNLOAD_PATHS
 _TMDB_FOLDER_RE = re.compile(r"\[tmdbid-(\d+)\]", re.IGNORECASE)
+_TMDB_CONTENT_RE = re.compile(r"tmdb-(\d+)$", re.IGNORECASE)
+DROPPED_REASON = "dropped"
+_DROPPED_ID_PREFIX = "dropped:"
 
 
 def _save_json_file(path: str, data: object) -> None:
@@ -310,8 +315,9 @@ def prune_incomplete_deletion_prompts() -> int:
     for item in pending:
         if not isinstance(item, dict):
             continue
-        # Season prompts are valid while the show is still returning.
-        if _prompt_season_number(item) is not None:
+        # Season prompts are valid while the show is still returning, and an
+        # abandoned show does not need to be finished.
+        if _prompt_season_number(item) is not None or item.get("reason") == DROPPED_REASON:
             kept.append(item)
             continue
         paths = item.get("paths") or []
@@ -348,6 +354,7 @@ def add_deletion_prompt(
     paths: list[str],
     *,
     season: int | None = None,
+    reason: str = "",
 ) -> bool:
     if not paths:
         return False
@@ -386,6 +393,8 @@ def add_deletion_prompt(
     }
     if season_i is not None:
         entry["season"] = season_i
+    if reason:
+        entry["reason"] = reason
     data["pending"].append(entry)
     save_deletion_prompts(data)
     return True
@@ -458,6 +467,104 @@ def remove_deletion_prompt(series_id: str, *, season: int | None = None) -> dict
     ]
     save_deletion_prompts(data)
     return match
+
+
+def _undo_dismissal(identities: set[str], prompt: dict | None = None) -> None:
+    """Forget dismissals just recorded and, when given, put the prompt back."""
+    data = load_deletion_prompts()
+    data["dismissed"] = [x for x in data["dismissed"] if x not in identities]
+    if prompt and not any(
+        _prompt_identity(p) == _prompt_identity(prompt) for p in data["pending"]
+    ):
+        data["pending"].append(prompt)
+    save_deletion_prompts(data)
+
+
+def confirm_deletion_prompt(series_id: str, *, season: int | None = None) -> dict | None:
+    """Answer Yes to a prompt: delete what can be restored and return the outcome.
+
+    The prompt counts as answered while the deletion runs, so the watcher does
+    not queue it again. It stays answered when some episodes had to be kept,
+    and comes back when nothing could be deleted.
+    """
+    before = load_deletion_prompts()
+    prompt = next(
+        (p for p in before["pending"] if _prompt_matches_identity(p, series_id, season=season)),
+        None,
+    )
+    if not prompt:
+        return None
+    dismiss_deletion_prompt(series_id, season=season)
+    recorded = set(load_deletion_prompts()["dismissed"]) - set(before["dismissed"])
+    try:
+        result = delete_series_downloads_and_restore_strm(
+            prompt.get("paths") or [],
+            series_name=str(prompt.get("series_name") or ""),
+        )
+    except Exception:
+        _undo_dismissal(recorded, prompt)
+        raise
+    if not result["deleted"]:
+        _undo_dismissal(recorded, prompt if result["kept"] else None)
+    elif not result["kept"]:
+        _undo_dismissal(recorded)
+    return result
+
+
+def dropped_tmdb_id(row: dict) -> int | None:
+    """TMDB id of a series dropped on Silo (content id ``series-tmdb-123``)."""
+    match = _TMDB_CONTENT_RE.search(str(row.get("content_id") or ""))
+    return int(match.group(1)) if match else None
+
+
+def sync_dropped_series_prompts(dropped: list[dict]) -> dict:
+    """Offer deletion for series dropped on Silo; withdraw it for resumed ones.
+
+    ``dropped`` must be a complete, successful read of the dropped series.
+    A No is remembered for that drop only: dropping the show again asks again.
+    """
+    ids: dict[int, str] = {}
+    for row in dropped:
+        tmdb_id = dropped_tmdb_id(row)
+        if tmdb_id:
+            ids[tmdb_id] = (
+                f"{_DROPPED_ID_PREFIX}{row.get('content_id')}:{row.get('dropped_at') or ''}"
+            )
+    current = set(ids.values())
+
+    data = load_deletion_prompts()
+    pending = [
+        p
+        for p in data["pending"]
+        if p.get("reason") != DROPPED_REASON or str(p.get("series_id") or "") in current
+    ]
+    dismissed = [
+        x
+        for x in data["dismissed"]
+        if not str(x).startswith(_DROPPED_ID_PREFIX) or x in current
+    ]
+    removed = len(data["pending"]) - len(pending)
+    if removed or len(dismissed) != len(data["dismissed"]):
+        data["pending"], data["dismissed"] = pending, dismissed
+        save_deletion_prompts(data)
+
+    folders: dict[int, list[str]] = {}
+    for root in SERIES_DOWNLOAD_ROOTS if ids else ():
+        try:
+            names = sorted(os.listdir(root))
+        except OSError:
+            continue
+        for name in names:
+            tmdb_id = _folder_tmdb_id(name)
+            if tmdb_id in ids and folder_has_video_files(os.path.join(root, name)):
+                folders.setdefault(tmdb_id, []).append(os.path.join(root, name))
+
+    added = 0
+    for tmdb_id, paths in folders.items():
+        name = _folder_display_name(os.path.basename(paths[0]))
+        if add_deletion_prompt(ids[tmdb_id], name, paths, reason=DROPPED_REASON):
+            added += 1
+    return {"added": added, "removed": removed}
 
 
 def inventory_local_episodes(paths: list[str]) -> list[dict]:
@@ -541,13 +648,95 @@ def _resolve_restore_strm_path(
     return strm_path
 
 
+def _match_provider_series(
+    catalog: list[dict], series_name: str, folder_hint: str, *, allow_4k: bool
+) -> dict | None:
+    """Catalog entry of a local series, only when the match is certain.
+
+    The .strm sync recorded which provider series fills each library folder.
+    Without that record the title must be identical and the year compatible:
+    a near match would replace the local files with another show.
+    """
+    tmdb_id = _folder_tmdb_id(folder_hint)
+    if tmdb_id:
+        from palantreel.strm.sync import _load_series_sync_state
+
+        synced = {
+            series_id
+            for series_id, row in _load_series_sync_state().items()
+            if _folder_tmdb_id(os.path.basename(str(row.get("folder") or ""))) == tmdb_id
+        }
+        best = pick_best_catalog_item(
+            [s for s in catalog if str(s.get("series_id")) in synced], allow_4k=allow_4k
+        )
+        if best:
+            return best
+
+    keys = {catalog_title_key(series_name), catalog_title_key(folder_hint)} - {""}
+    year = extract_title_year(folder_hint) or extract_title_year(series_name)
+
+    def _year_ok(item: dict) -> bool:
+        released = str(item.get("releaseDate") or item.get("release_date") or "")[:4]
+        found = extract_title_year(str(item.get("name") or "")) or (
+            int(released) if released.isdigit() else None
+        )
+        return not year or not found or abs(year - found) <= 1
+
+    return pick_best_catalog_item(
+        [s for s in catalog if catalog_title_key(s.get("name", "")) in keys and _year_ok(s)],
+        allow_4k=allow_4k,
+    )
+
+
+def load_provider_episodes(series_name: str, series_folder_hint: str = "") -> dict:
+    """Episodes the provider has for a series: ``{"episodes": {(s, e): row}, "error": ""}``."""
+    creds = load_credentials()
+    host = str(creds.get("host") or "").strip()
+    user = str(creds.get("user") or creds.get("username") or "").strip()
+    password = str(creds.get("password") or "").strip()
+    if not host or not user or not password:
+        return {"episodes": {}, "error": "xtream_credentials_missing"}
+    allow_4k = bool(load_auto_download_config().get("allow_4k"))
+    try:
+        series = _match_provider_series(
+            fetch_series_catalog(host, user, password),
+            series_name,
+            series_folder_hint,
+            allow_4k=allow_4k,
+        )
+        if not series:
+            return {"episodes": {}, "error": "xtream_series_not_found"}
+        info = get_series_info(host, user, password, series["series_id"])
+    except Exception as exc:  # noqa: BLE001
+        return {"episodes": {}, "error": f"xtream_info:{exc}"}
+    if not info or "episodes" not in info:
+        return {"episodes": {}, "error": "xtream_episodes_missing"}
+
+    found: dict[tuple[int, int], dict] = {}
+    for season, rows in normalize_episodes_map(info.get("episodes")).items():
+        for row in rows if isinstance(rows, list) else ():
+            if not isinstance(row, dict):
+                continue
+            try:
+                key = (int(season), int(row.get("episode_num", -1)))
+            except (TypeError, ValueError):
+                continue
+            if row.get("id") is not None:
+                found.setdefault(key, row)
+    return {"episodes": found, "error": ""}
+
+
 def restore_strm_for_episodes(
     series_name: str,
     episodes: list[dict],
     *,
     series_folder_hint: str = "",
+    provider: dict | None = None,
 ) -> dict:
-    """Recreate .strm (+ align .nfo) for episodes previously kept as local downloads."""
+    """Recreate .strm (+ align .nfo) for episodes previously kept as local downloads.
+
+    ``provider`` is a ``load_provider_episodes`` result already at hand.
+    """
     result: dict = {
         "created": [],
         "updated": [],
@@ -564,12 +753,12 @@ def restore_strm_for_episodes(
     host = str(creds.get("host") or "").strip()
     user = str(creds.get("user") or creds.get("username") or "").strip()
     password = str(creds.get("password") or "").strip()
-    if not host or not user or not password:
-        result["errors"].append("xtream_credentials_missing")
+    if provider is None:
+        provider = load_provider_episodes(series_name, series_folder_hint)
+    if provider["error"]:
+        result["errors"].append(provider["error"])
         return result
 
-    auto = load_auto_download_config()
-    allow_4k = bool(auto.get("allow_4k"))
     strm_config = load_strm_sync_config()
     series_output = str(
         strm_config.get("series_output") or STRM_OUTPUT_SERIES_PATH
@@ -609,35 +798,11 @@ def restore_strm_for_episodes(
         title = re.sub(r"\s*\(\d{4}\)\s*$", "", title).strip() or series_name
         tmdb_match = {"title": title, "year": year, "tmdb_id": hint_tmdb}
 
-    series = find_xtream_series(host, user, password, series_name, allow_4k=allow_4k)
-    if not series:
-        series = find_xtream_series(
-            host, user, password, series_folder_hint or series_name, allow_4k=allow_4k
-        )
-    if not series:
-        result["errors"].append("xtream_series_not_found")
-        return result
-
-    try:
-        info = get_series_info(host, user, password, series["series_id"])
-    except RuntimeError as exc:
-        result["errors"].append(f"xtream_info:{exc}")
-        return result
-    if not info or "episodes" not in info:
-        result["errors"].append("xtream_episodes_missing")
-        return result
-
-    episodes_map = normalize_episodes_map(info.get("episodes"))
     wanted = {(int(ep["season"]), int(ep["episode"])) for ep in episodes}
 
     for season, episode in sorted(wanted):
-        season_eps = episodes_map.get(str(season), [])
-        xtream_ep = None
-        for ep in season_eps:
-            if int(ep.get("episode_num", -1)) == episode:
-                xtream_ep = ep
-                break
-        if not xtream_ep or xtream_ep.get("id") is None:
+        xtream_ep = provider["episodes"].get((season, episode))
+        if not xtream_ep:
             result["missing"].append(f"S{season:02d}E{episode:02d}")
             continue
 
@@ -789,8 +954,31 @@ def _rmdir_if_empty(path: str) -> bool:
     return False
 
 
-def delete_series_downloads(paths: list[str]) -> list[str]:
-    """Delete local video downloads (and nfo/image sidecars); keep subtitles and .strm."""
+def _episode_key(name: str) -> tuple[int, int] | None:
+    match = EPISODE_TAG_RE.search(name or "")
+    return (int(match.group(1)), int(match.group(2))) if match else None
+
+
+def _remaining_videos(paths: list[str]) -> list[str]:
+    """Labels (S01E02, or the file name) of the videos still under ``paths``."""
+    found: set[str] = set()
+    for root in paths:
+        for _dirpath, _dirs, files in os.walk(root):
+            for name in files:
+                if os.path.splitext(name)[1].lower() not in VIDEO_EXTENSIONS:
+                    continue
+                key = _episode_key(name)
+                found.add(f"S{key[0]:02d}E{key[1]:02d}" if key else name)
+    return sorted(found)
+
+
+def delete_series_downloads(
+    paths: list[str], *, only_episodes: set[tuple[int, int]] | None = None
+) -> list[str]:
+    """Delete local video downloads (and nfo/image sidecars); keep subtitles and .strm.
+
+    With ``only_episodes``, files of any other episode are left alone.
+    """
     allowed_roots = [os.path.realpath(root) for root in SERIES_DOWNLOAD_ROOTS]
     deleted: list[str] = []
     for path in paths:
@@ -808,6 +996,8 @@ def delete_series_downloads(paths: list[str]) -> list[str]:
                     continue
                 ext = os.path.splitext(name)[1].lower()
                 if _is_subtitle_filename(name) or ext == ".strm":
+                    continue
+                if only_episodes is not None and _episode_key(name) not in only_episodes:
                     continue
                 if ext in VIDEO_EXTENSIONS:
                     deleted.extend(_remove_path_and_sidecars(full))
@@ -854,17 +1044,29 @@ def delete_series_downloads_and_restore_strm(
 ) -> dict:
     """Delete local downloads, recreate STRMs for those episodes, align NFOs, notify JF/Emby/Silo.
 
+    Only episodes the provider still has are deleted, since the others could not
+    get their .strm back; ``kept`` lists the videos left on disk.
     Subtitle sidecars (.srt/.ass/…) are preserved and renamed next to the restored .strm.
     """
     episodes = inventory_local_episodes(paths)
     folder_hint = _series_folder_hint_from_paths(paths)
+    provider = load_provider_episodes(series_name, folder_hint)
+    if provider["error"]:
+        return {
+            "deleted": [],
+            "episodes": episodes,
+            "kept": _remaining_videos(paths),
+            "restore": {"errors": [provider["error"]]},
+            "notify": [],
+        }
     subtitles = collect_subtitle_files(paths)
 
-    deleted = delete_series_downloads(paths)
+    deleted = delete_series_downloads(paths, only_episodes=set(provider["episodes"]))
     restore = restore_strm_for_episodes(
         series_name,
         episodes,
         series_folder_hint=folder_hint,
+        provider=provider,
     )
     strm_paths = list(restore.get("targets") or []) or (
         list(restore.get("created") or []) + list(restore.get("updated") or [])
@@ -892,6 +1094,7 @@ def delete_series_downloads_and_restore_strm(
     return {
         "deleted": deleted,
         "episodes": episodes,
+        "kept": _remaining_videos(paths),
         "restore": restore,
         "notify": notify_notes,
     }
