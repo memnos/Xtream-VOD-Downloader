@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.5.2
+
+- The intro analysis runs only for episodes played on Jellyfin, the only server that accepts its results. With Emby or Silo it could download samples for nothing. Automatic subtitles still work with every server.
+
 ## 3.5.1
 
 - The code is now in the `palantreel` folder and the tests in `tests`. Nothing changes in how Palantreel works or is updated.

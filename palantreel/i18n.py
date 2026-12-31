@@ -336,12 +336,12 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "assist_subtitle_jobs_log_empty": "No forced subtitle job lines yet.",
         "assist_help": (
-            "When you start watching a series episode on Emby/Jellyfin, the watcher can "
-            "create intro skip segments and download Italian subtitles beside the `.strm`. "
+            "When you start watching a series episode, the watcher can create intro skip segments "
+            "(Jellyfin only) and download subtitles beside the `.strm`. "
             "Intro analysis may temporarily download a hidden sample (strm/proxy playback stays). "
             "Uses the servers set in Settings → Connections."
         ),
-        "auto_intro_skip_enabled": "Auto intro skip for series you start watching",
+        "auto_intro_skip_enabled": "Auto intro skip for series you start watching (Jellyfin only)",
         "auto_intro_skip_help": (
             "After you start an episode, download the opening of all later episodes "
             "(including later seasons) into a hidden cache outside Jellyfin libraries. "
@@ -1310,12 +1310,12 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         ),
         "assist_subtitle_jobs_log_empty": "Nessuna riga di job forced ancora.",
         "assist_help": (
-            "Quando inizi a guardare un episodio su Emby/Jellyfin, il watcher può "
-            "creare i segmenti intro skip e scaricare i sottotitoli italiani accanto allo `.strm`. "
+            "Quando inizi a guardare un episodio, il watcher può creare i segmenti intro skip "
+            "(solo Jellyfin) e scaricare i sottotitoli accanto allo `.strm`. "
             "Per l'intro può scaricare temporaneamente un campione nascosto (la visione resta su strm/proxy). "
             "Usa i server impostati in Impostazioni → Connessioni."
         ),
-        "auto_intro_skip_enabled": "Intro skip automatico per le serie che inizi a guardare",
+        "auto_intro_skip_enabled": "Intro skip automatico per le serie che inizi a guardare (solo Jellyfin)",
         "auto_intro_skip_help": (
             "Dopo un episodio, scarica l'inizio di tutti quelli successivi "
             "(anche delle stagioni dopo) in una cache nascosta fuori dalle librerie Jellyfin. "

@@ -1092,6 +1092,11 @@ class AutoDownloadWatcher:
             return
         if playing.season is None or playing.episode is None or not playing.series_id:
             return
+        if (playing.server_id or session.server_id) != "jellyfin":
+            # Only Jellyfin accepts the segments: elsewhere the samples would be wasted.
+            config = {**config, "auto_intro_skip_enabled": False}
+        if not (config.get("auto_intro_skip_enabled") or config.get("auto_subs_enabled")):
+            return
         season = int(playing.season)
         episode = int(playing.episode)
         # Per-episode so later episodes still get intro after the first of the season.
@@ -1327,10 +1332,14 @@ class AutoDownloadWatcher:
         from palantreel.strm.seasons import _build_jellyfin_client
 
         config = load_auto_download_config()
+        if not config.get("auto_intro_skip_enabled"):
+            return
         client, uid = _build_jellyfin_client(config)
         if not client:
             return
         for row in load_intro_season_backfills():
+            if str(row.get("server") or "jellyfin") != "jellyfin":
+                continue
             series_id = str(row.get("series_id") or "")
             folder = str(row.get("series_folder") or "")
             try:
