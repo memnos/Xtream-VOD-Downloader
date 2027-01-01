@@ -52,7 +52,7 @@ Altre funzioni:
 - **Sincronizzazione libreria `.strm`**: scrive film e serie del provider come file `.strm`, a richiesta o ogni notte
 - **Proxy di riproduzione** (porta 8510): i file `.strm` puntano a questo computer, così le credenziali del provider non vi sono scritte e il suo indirizzo può cambiare
 - **Filtro registrazioni dal cinema**: trattiene i film che sembrano ripresi in sala finché non decidi o non arriva una versione buona
-- **Lingua audio richiesta** (spenta di base): salta i film non disponibili nella tua lingua
+- **Lingua audio richiesta** (spenta di base): salta i film e le stagioni nuove non disponibili nella tua lingua
 - **Una connessione alla volta**: le richieste al provider si alternano e si fermano se blocca l'indirizzo
 - **Controllo durate**, ricerca e traduzione dei sottotitoli, salto delle intro
 - **Configurazione iniziale guidata** e password facoltativa per la pagina web

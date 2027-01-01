@@ -26,6 +26,7 @@ from palantreel.strm.cam_filter import (
     is_labelled_cam,
     recheck_held,
 )
+from palantreel.strm.season_audio import OK, POSTPONED, REFUSED, SeasonAudioGate
 from palantreel.core import (
     DATA_DIR,
     build_episode_strm_path,
@@ -1465,6 +1466,7 @@ def _sync_series_item(
     tmdb_year: int | None = None,
     preloaded_info: dict | None = None,
     keep_shared_folder: bool = False,
+    audio_gate: SeasonAudioGate | None = None,
 ) -> dict:
     counts = {
         "created": 0,
@@ -1476,6 +1478,7 @@ def _sync_series_item(
         "errors": 0,
         "tmdb_filtered": 0,
         "created_paths": [],
+        "postponed": 0,
         "split_folder": "",
         "folder": "",
     }
@@ -1604,7 +1607,23 @@ def _sync_series_item(
             local_action = _skip_strm_when_local_exists(strm_path)
             if local_action:
                 counts[local_action] += 1
+                if audio_gate is not None:
+                    audio_gate.note_local(str(series_id), season)
                 continue
+            if audio_gate is not None:
+                decision = audio_gate.check(
+                    str(series_id),
+                    _series_last_modified(series),
+                    season,
+                    os.path.dirname(strm_path),
+                    remote_url,
+                    series_name,
+                )
+                if decision != OK:
+                    counts["postponed"] += decision == POSTPONED
+                    if expected_paths is not None and os.path.isfile(strm_path):
+                        expected_paths.add(os.path.realpath(strm_path))
+                    continue
             series_folder = (
                 series_folder_from_strm_path(strm_path)
                 or os.path.basename(os.path.dirname(os.path.dirname(strm_path)))
@@ -1658,6 +1677,7 @@ def _sync_series_m3u_item(
     library_name: str | None = None,
     tmdb_year: int | None = None,
     claimed_paths: set[str] | None = None,
+    audio_gate: SeasonAudioGate | None = None,
 ) -> dict[str, int]:
     counts = {
         "created": 0,
@@ -1669,6 +1689,7 @@ def _sync_series_m3u_item(
         "errors": 0,
         "tmdb_filtered": 0,
         "created_paths": [],
+        "postponed": 0,
         "split_folder": "",
         "folder": "",
     }
@@ -1742,7 +1763,26 @@ def _sync_series_m3u_item(
         local_action = _skip_strm_when_local_exists(strm_path)
         if local_action:
             counts[local_action] += 1
+            if audio_gate is not None:
+                audio_gate.note_local(str(series.get("series_id") or ""), season)
             continue
+        if audio_gate is not None:
+            decision = audio_gate.check(
+                str(series.get("series_id") or ""),
+                _series_last_modified(series),
+                season,
+                os.path.dirname(strm_path),
+                url,
+                series_name,
+            )
+            if decision != OK:
+                counts["postponed"] += decision == POSTPONED
+                if decision == REFUSED and claimed_paths is not None:
+                    # Another edition of the show may have the required audio.
+                    claimed_paths.discard(real_path)
+                if expected_paths is not None and os.path.isfile(strm_path):
+                    expected_paths.add(real_path)
+                continue
         series_folder = (
             series_folder_from_strm_path(strm_path)
             or os.path.basename(os.path.dirname(os.path.dirname(strm_path)))
@@ -2429,6 +2469,12 @@ def run_strm_sync(host: str, user: str, password: str, config: dict | None = Non
                     edition_year[sid] = _release_year_from_series_info(edition_info[sid])
             logged_splits: set[str] = set()
             series_sync_state = _load_series_sync_state()
+            # The first sync fills an empty library: checking every season would
+            # take days, so the audio rule starts from the following one.
+            audio_gate = SeasonAudioGate(
+                str(config.get("require_audio_language") or ""),
+                active=_folder_has_strm(series_output),
+            )
             consecutive_api_errors = 0
             claimed_paths: set[str] = set()
             seen_series_ids: set[str] = set()
@@ -2470,8 +2516,10 @@ def run_strm_sync(host: str, user: str, password: str, config: dict | None = Non
                 keep_existing = False
                 try:
                     counts: dict[str, int]
-                    unchanged_folder = _series_unchanged_folder(
-                        series, series_id, series_sync_state
+                    unchanged_folder = (
+                        ""
+                        if audio_gate.needs_revisit(series_id)
+                        else _series_unchanged_folder(series, series_id, series_sync_state)
                     )
                     if unchanged_folder:
                         folder_paths: set[str] = set()
@@ -2508,6 +2556,7 @@ def run_strm_sync(host: str, user: str, password: str, config: dict | None = Non
                                 library_name=library_name,
                                 tmdb_year=edition_year.get(series_id),
                                 claimed_paths=claimed_paths,
+                                audio_gate=audio_gate,
                             )
                             status["series_from_m3u"] += 1
                             consecutive_api_errors = 0
@@ -2549,6 +2598,7 @@ def run_strm_sync(host: str, user: str, password: str, config: dict | None = Non
                                 tmdb_client=tmdb_client,
                                 config=config,
                                 expected_paths=expected_episode_paths if remove_missing else None,
+                                audio_gate=audio_gate,
                                 **item_kwargs,
                             )
                             status["series_from_api"] += 1
@@ -2606,16 +2656,25 @@ def run_strm_sync(host: str, user: str, password: str, config: dict | None = Non
                     status["series_created"] += 1
                 elif counts["created"] > 0 or counts["updated"] > 0:
                     status["series_updated"] += 1
+                if counts.get("postponed"):
+                    # Without this the next sync could skip the series as unchanged.
+                    if series_id in series_sync_state:
+                        series_sync_state[series_id]["last_modified"] = ""
+                    continue
                 _record_series_sync_state(
                     series_sync_state,
                     series,
                     series_id,
                     str(counts.get("folder") or ""),
                 )
+                if counts.get("folder"):
+                    audio_gate.forget_old_language(series_id)
 
             for label, skipped_names in (
                 ("Series skipped, not in playlist", missing_names),
                 ("Series skipped, uncertain playlist match", doubtful_names),
+                ("New seasons not added, required audio language missing", audio_gate.refused),
+                ("New seasons postponed, audio language not read yet", audio_gate.postponed),
             ):
                 if skipped_names:
                     more = len(skipped_names) - 15
@@ -2634,6 +2693,10 @@ def run_strm_sync(host: str, user: str, password: str, config: dict | None = Non
                 _save_series_sync_state(series_sync_state)
             except OSError as exc:
                 _append_log(status, f"Series sync state not saved: {exc}")
+            try:
+                audio_gate.save()
+            except OSError as exc:
+                _append_log(status, f"Season audio results not saved: {exc}")
             if series_aborted:
                 _append_log(
                     status,

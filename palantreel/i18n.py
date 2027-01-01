@@ -919,7 +919,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "strm_audio_language_any": "Any",
         "strm_audio_language_help": (
             "New movies whose audio is tagged only in other languages are not added. The duration check "
-            "also removes the .strm of movies already in the library. Movies without a language tag are kept."
+            "also removes the .strm of movies already in the library. New seasons of series follow the same rule, "
+            "checked on one episode; seasons already in the library stay. Titles without a language tag are kept."
         ),
         "strm_hold_cam": "Hold movies that look like a cinema recording or are below 1080p",
         "strm_hold_cam_help": (
@@ -1904,7 +1905,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "strm_audio_language_any": "Qualsiasi",
         "strm_audio_language_help": (
             "I film nuovi con audio indicato solo in altre lingue non vengono aggiunti. Il controllo durate "
-            "rimuove anche lo .strm di quelli già in libreria. I film senza indicazione della lingua restano."
+            "rimuove anche lo .strm di quelli già in libreria. Le stagioni nuove delle serie seguono la stessa regola, "
+            "verificata su un episodio; quelle già in libreria restano. I titoli senza indicazione della lingua restano."
         ),
         "strm_hold_cam": "Metti in attesa i film che sembrano ripresi in sala o sotto 1080p",
         "strm_hold_cam_help": (

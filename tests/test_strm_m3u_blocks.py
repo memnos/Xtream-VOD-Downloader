@@ -7,6 +7,7 @@ from unittest import mock
 
 from palantreel.strm import sync as strm_sync
 from palantreel.core import clear_folder_match_cache
+from palantreel.provider_gate import ProviderBusy
 
 
 CATEGORIES = {"1": "📺 Serie Tv", "2": "Serie 4K", "3": "Serie Anime"}
@@ -172,7 +173,7 @@ class FullSyncTest(unittest.TestCase):
         clear_folder_match_cache()
 
     def _run(
-        self, tmp, text, catalog, source="m3u_api_fallback", api=None, tmdb=None
+        self, tmp, text, catalog, source="m3u_api_fallback", api=None, tmdb=None, language=""
     ):
         out = os.path.join(tmp, "series")
         os.makedirs(out, exist_ok=True)
@@ -186,6 +187,7 @@ class FullSyncTest(unittest.TestCase):
             "remove_missing": True,
             "cleanup_min_ratio": 0.1,
             "use_tmdb": False,
+            "require_audio_language": language,
         }
         saved = {}
         index = strm_sync._parse_m3u_series_index(text) if text else None
@@ -223,6 +225,10 @@ class FullSyncTest(unittest.TestCase):
                 strm_sync,
                 "get_series_info",
                 side_effect=api or AssertionError("series API must not be called"),
+            ),
+            mock.patch(
+                "palantreel.strm.season_audio.STATE_FILE",
+                os.path.join(tmp, "season_audio.json"),
             ),
             mock.patch("palantreel.core.STRM_SERIES_PATH", out),
             mock.patch("palantreel.core.SERIES_DOWNLOAD_PATHS", (os.path.join(tmp, "dl"),)),
@@ -315,6 +321,78 @@ class FullSyncTest(unittest.TestCase):
             folders = {path.split("/")[0] for path in self._files(out)}
         self.assertEqual(status["series_unmatched"], 1)
         self.assertEqual(folders, {"Spazio 1999 [2694]"})
+
+    def _probe(self, tags):
+        """tags: stream id -> audio language, or an exception for a busy provider."""
+
+        def probe(url, **_kw):
+            tag = tags[int(url.rsplit("/", 1)[1].split(".")[0])]
+            if isinstance(tag, Exception):
+                raise tag
+            return {"streams": [{"type": "Audio", "language": tag}]}
+
+        return mock.patch(
+            "palantreel.strm.season_audio.probe_stream_media_info", side_effect=probe
+        )
+
+    def test_new_season_without_the_required_audio_is_not_added(self):
+        two_seasons = [(1, 1), (1, 2), (2, 1), (2, 2)]
+        text = playlist(("Queen", "Serie Tv", 10, two_seasons))
+        catalog = [show(1, "Queen", last_modified="5")]
+        with tempfile.TemporaryDirectory() as tmp:
+            self._existing(tmp, "Queen")
+            with self._probe({12: "por"}) as probe:
+                status, out = self._run(tmp, text, catalog, language="it")
+                self._run(tmp, text, catalog, language="it")
+                self.assertEqual(probe.call_count, 1)
+            files = set(self._files(out))
+            self.assertEqual(
+                files,
+                {f"Queen/Season 01/Queen - S01E0{n}.strm" for n in (1, 2)},
+            )
+            self.assertIn("audio language missing: 1 — Queen S02", "\n".join(status["log"]))
+            # Rule off: the season comes back although the series did not change.
+            self._run(tmp, text, catalog)
+            self.assertEqual(len(self._files(out)), 4)
+
+    def test_postponed_season_is_added_by_the_next_sync(self):
+        text = playlist(("Queen", "Serie Tv", 10, [(1, 1), (2, 1)]))
+        catalog = [show(1, "Queen", last_modified="5")]
+        with tempfile.TemporaryDirectory() as tmp:
+            self._existing(tmp, "Queen")
+            with self._probe({11: ProviderBusy("busy")}):
+                _status, out = self._run(tmp, text, catalog, language="it")
+            self.assertEqual(len(self._files(out)), 1)
+            with self._probe({11: "ita"}):
+                self._run(tmp, text, catalog, language="it")
+            self.assertEqual(len(self._files(out)), 2)
+
+    def test_api_source_applies_the_audio_rule(self):
+        def episodes(*_args):
+            return {
+                "info": {},
+                "episodes": {
+                    str(s): [{"id": 9 + s, "episode_num": 1, "container_extension": "mp4"}]
+                    for s in (1, 2)
+                },
+            }
+
+        with tempfile.TemporaryDirectory() as tmp:
+            self._existing(tmp, "Other")
+            with self._probe({10: "ita", 11: "spa"}):
+                _status, out = self._run(
+                    tmp, "", [show(1, "Queen")], source="api", api=episodes, language="it"
+                )
+            files = set(self._files(out))
+        self.assertIn("Queen/Season 01/Queen - S01E01.strm", files)
+        self.assertNotIn("Queen/Season 02/Queen - S02E01.strm", files)
+
+    def test_first_sync_of_an_empty_library_reads_no_audio(self):
+        text = playlist(("Queen", "Serie Tv", 10, TWO))
+        with tempfile.TemporaryDirectory() as tmp, self._probe({}) as probe:
+            _status, out = self._run(tmp, text, [show(1, "Queen")], language="it")
+            self.assertEqual(len(self._files(out)), 2)
+            probe.assert_not_called()
 
     def test_two_editions_in_one_folder_do_not_rewrite_each_other(self):
         text = playlist(("Seven", "Serie Tv", 10, TWO), ("Seven", "Serie 4K", 20, TWO))

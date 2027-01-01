@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The required audio language now applies to new seasons of series too. The sync reads the audio tags of one episode per new season, at most 30 seasons per sync; the others wait for the next one. Seasons already in the library and seasons without a language tag are kept. The first sync of an empty library is not checked.
+
 ## 3.6.0
 
 - Silo: when you remove a series from Continue Watching, Home offers to delete its local files and restore the `.strm` files. Its new episodes are no longer downloaded until you watch it again.
