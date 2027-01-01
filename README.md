@@ -52,7 +52,7 @@ Additional capabilities:
 - **`.strm` library sync**: writes the provider's movies and series as `.strm` files, on demand or every night
 - **Playback proxy** (port 8510): the `.strm` files point at this computer, so provider credentials are not written in them and the provider address can change
 - **Cinema-recording filter**: holds back movies that look recorded in a cinema until you decide or a good version arrives
-- **Required audio language** (off by default): skips movies that are not available in your language
+- **Required audio language** (off by default): skips movies and new seasons that are not available in your language
 - **One connection at a time**: requests to the provider take turns, and pause when it blocks the address
 - **Duration check**, subtitles search and translation, intro skipping
 - **First-run setup** and an optional password for the web page

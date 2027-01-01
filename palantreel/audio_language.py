@@ -1,4 +1,4 @@
-"""The audio language a movie must have to stay in the library. Off by default."""
+"""The audio language a movie or a new season must have to be in the library. Off by default."""
 from __future__ import annotations
 
 import re
